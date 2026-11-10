@@ -1,4 +1,6 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
+﻿using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Folio.AspNetCore;
@@ -54,11 +56,37 @@ public static class FolioAuthServiceCollectionExtensions
             {
                 cookieOptions.LoginPath = options.LoginPath;
                 cookieOptions.Cookie.Name = options.CookieName;
+
+                // When this is the app's only scheme, ASP.NET Core also uses it for
+                // the host's own [Authorize] endpoints. Redirecting an API call (fetch,
+                // HttpClient) to a login or a non-existent AccessDenied page turns a
+                // 401/403 into a confusing 302 → 200/404, so only real page navigations
+                // are redirected; everything else gets the plain status code.
+                cookieOptions.Events.OnRedirectToLogin = context => RedirectOrStatus(context, StatusCodes.Status401Unauthorized);
+                cookieOptions.Events.OnRedirectToAccessDenied = context => RedirectOrStatus(context, StatusCodes.Status403Forbidden);
             });
 
         services.AddAuthorization(authorizationOptions =>
             authorizationOptions.AddPolicy(FolioAuthDefaults.PolicyName, policy => policy.RequireAuthenticatedUser()));
 
         return services;
+    }
+
+    private static Task RedirectOrStatus(RedirectContext<CookieAuthenticationOptions> context, int statusCode)
+    {
+        var accept = context.Request.Headers.Accept.ToString();
+        var isPageNavigation = HttpMethods.IsGet(context.Request.Method)
+            && accept.Contains("text/html", StringComparison.OrdinalIgnoreCase);
+
+        if (isPageNavigation)
+        {
+            context.Response.Redirect(context.RedirectUri);
+        }
+        else
+        {
+            context.Response.StatusCode = statusCode;
+        }
+
+        return Task.CompletedTask;
     }
 }
