@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 
@@ -15,6 +15,9 @@ namespace Folio.AspNetCore;
 /// </summary>
 internal static class FolioRoleReader
 {
+    private static readonly System.Text.RegularExpressions.Regex RouteParameterDecoration =
+        new(@"\{\*{0,2}([^}:=?]+)[^}]*\}", System.Text.RegularExpressions.RegexOptions.Compiled);
+
     /// <summary>
     /// Builds a map of <c>"METHOD /route/pattern"</c> (matching the key
     /// format already used client-side for the open endpoint, e.g.
@@ -53,7 +56,10 @@ internal static class FolioRoleReader
                     continue;
                 }
 
-                var path = "/" + (routeEndpoint.RoutePattern.RawText ?? string.Empty).TrimStart('/');
+                // ApiExplorer/OpenAPI writes "{id:int}", "{id?}" and "{*rest}" as plain
+                // "{id}" / "{rest}" — normalise the same way so the keys match the spec.
+                var path = "/" + RouteParameterDecoration.Replace(
+                    (routeEndpoint.RoutePattern.RawText ?? string.Empty).TrimStart('/'), "{$1}");
                 foreach (var method in methods)
                 {
                     map[$"{method.ToUpperInvariant()} {path}"] = roles;
