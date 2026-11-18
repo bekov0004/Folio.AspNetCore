@@ -1,9 +1,15 @@
+using System.Text.Json.Serialization;
 using Folio.AspNetCore;
+using Folio.Sample;
 using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi();
+// Enums travel as strings ("Electronics", not 0) — in requests, responses and the OpenAPI schema.
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// OpenAPI document + security schemes, tag descriptions, deprecated flags (see SampleEndpoints.cs).
+builder.Services.AddSampleOpenApi();
 
 // User list for the Folio login gate, read from appsettings.json's "Users"
 // section — everything else (cookie issuance, the login/logout routes and
@@ -93,6 +99,9 @@ app.MapGet("/api/errors/500", () => Results.Json(
     .WithName("InternalServerErrorExample")
     .WithSummary("500 Internal Server Error")
     .WithDescription("Simulates an unhandled server-side error.");
+
+// Everything else Folio should be able to render and send — see SampleEndpoints.cs.
+app.MapSampleEndpoints();
 
 app.MapGet("/", () => Results.Redirect("/folio/"));
 
