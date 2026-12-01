@@ -1,0 +1,230 @@
+/* ════════════════════════════════════════
+   components.css — shared building blocks of the "new version" design.
+   Copied from the finished boards (N_Endpoint, N_Dialogs, N_Headers).
+   Every screen should reuse these instead of re-drawing its own.
+   Prefix f- keeps them clear of Tailwind and older classes.
+   ════════════════════════════════════════ */
+
+/* ── Buttons: Save / Cancel / Delete ── */
+.f-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 8px 18px; border-radius: 8px;
+  font-family: var(--font-ui); font-size: 13px; line-height: 1.2;
+  cursor: pointer; white-space: nowrap;
+  transition: filter .15s, background .15s, border-color .15s, color .15s;
+}
+.f-btn--primary { background: var(--accent); color: var(--on-accent); border: none; font-weight: 600; }
+.f-btn--primary:hover { filter: brightness(1.08); }
+.f-btn--ghost { background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border); font-weight: 500; }
+.f-btn--ghost:hover { border-color: var(--border-strong); }
+.f-btn--danger { background: var(--danger-btn, #d6304f); color: #fff; border: none; font-weight: 600; }
+.f-btn--danger:hover { filter: brightness(1.08); }
+.f-btn--text-danger { background: transparent; border: none; color: var(--danger); font-weight: 600; padding-left: 4px; padding-right: 4px; }
+.f-btn--sm { min-height: 34px; padding: 5px 14px; }
+.f-btn:disabled, .f-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; filter: none; }
+.f-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── Modal title: Lexend 20/700 + 12.5 subtitle ── */
+.f-title { margin: 0 0 6px; font-family: var(--font-ui); font-size: 20px; font-weight: 700; letter-spacing: .2px; line-height: 1.2; color: var(--text-primary); }
+.f-subtitle { margin: 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
+.f-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-label); margin-bottom: 5px; }
+
+/* ── Text input ── */
+.f-inp {
+  display: block; width: 100%; min-height: 40px;
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 9px 12px; font-family: var(--font-ui); font-size: 13px; color: var(--text-primary);
+  outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.f-inp::placeholder { color: var(--text-muted); }
+.f-inp:hover { border-color: var(--border-strong); }
+.f-inp:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+.f-inp.is-invalid, .f-inp[aria-invalid="true"] { border-color: var(--danger); background: var(--danger-bg); box-shadow: 0 0 0 3px var(--danger-bg); }
+.f-inp--mono { font-family: var(--font-mono); font-size: 12.5px; }
+.f-err { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--danger); }
+.f-req { color: var(--req-star); font-weight: 700; margin-left: 3px; }
+
+/* ── Card section (Parameters, Headers, Code, Response…) ── */
+.f-sec { padding: 20px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; margin-top: 16px; }
+.f-sec__hd { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.f-sec__title { font-size: 15px; font-weight: 600; color: var(--text-primary); white-space: nowrap; margin: 0; }
+.f-spacer { flex: 1; }
+
+/* ── Tonal row (parameter / header / list row): no borders, no stripes ── */
+.f-row {
+  position: relative; display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px 10px 14px; background: var(--bg-elevated); border: none; border-radius: 10px; margin-bottom: 8px;
+}
+.f-row .f-inp, .f-row .f-stp { background: var(--bg-surface); }
+.f-row__meta { flex: 0 0 160px; min-width: 0; padding-top: 4px; }
+.f-row__name { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--text-primary); word-break: break-word; }
+.f-row__type { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); margin-top: 3px; }
+.f-row__input { flex: 1 1 280px; min-width: 0; }
+.f-row__desc { font-size: 11.5px; color: var(--text-muted); margin: 5px 0 0; line-height: 1.45; }
+
+/* ── Group pill (Query, Path, Global, Endpoint headers, From API spec) ── */
+.f-group { display: flex; align-items: center; gap: 8px; margin: 20px 0 10px; }
+.f-group:first-child { margin-top: 0; }
+.f-group__pill {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .01em;
+  color: var(--c, var(--m-get)); background: color-mix(in srgb, var(--c, var(--m-get)) 10%, transparent);
+}
+
+/* ── Number stepper ── */
+.f-stp { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg-surface); }
+.f-stp input { flex: 1; min-width: 0; border: none; background: transparent; padding: 8px 12px; font-family: var(--font-ui); font-size: 13px; color: var(--text-primary); outline: none; }
+.f-stp button { width: 40px; border: none; border-left: 1px solid var(--border); background: transparent; color: var(--accent); font-size: 15px; cursor: pointer; }
+.f-stp button:hover { background: var(--accent-glow); }
+.f-stp:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+/* ── Segmented capsule (JSON/Fields, Table/Schema, code languages) ── */
+.f-seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bg-elevated); }
+.f-seg__btn {
+  font-family: var(--font-ui); font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+  border: none; background: transparent; color: var(--text-secondary); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; transition: background .15s, color .15s; white-space: nowrap;
+}
+.f-seg__btn:hover { background: var(--bg-surface); color: var(--text-primary); }
+.f-seg__btn.is-on, .f-seg__btn[aria-selected="true"] { background: var(--accent-glow); color: var(--accent); }
+
+/* ── Underlined tabs (Headers modal: Global / Endpoint headers / From spec) ── */
+.f-tabs { display: flex; border-bottom: 1px solid var(--border); }
+.f-tab {
+  font-family: var(--font-ui); font-size: 13px; font-weight: 600; padding: 12px 4px; margin-right: 18px;
+  background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.f-tab:hover { color: var(--text-primary); }
+.f-tab.is-on { color: var(--accent); border-bottom-color: var(--accent); }
+.f-tabs--full .f-tab { flex: 1; justify-content: center; margin-right: 0; }
+
+/* ── Pill buttons ── */
+.f-pill-add {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--accent);
+  font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.f-pill-add:hover { border-color: var(--accent); background: var(--accent-glow); }
+.f-pill-primary {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 9px; border-radius: 999px;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
+  font-family: var(--font-ui); font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.f-pill-primary:hover { filter: brightness(1.08); }
+
+/* Show / Hide descriptions toggle pill */
+.f-toggle {
+  position: relative; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none;
+  font-size: 12px; font-weight: 500; color: var(--text-secondary);
+  padding: 5px 12px 5px 9px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--bg-surface);
+  font-family: var(--font-ui); transition: background .15s, color .15s, border-color .15s;
+}
+.f-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.f-toggle.is-on { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); }
+
+/* ── Copy / .json pill (shown on hover inside code blocks) ── */
+.f-copy {
+  font-family: var(--font-ui); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-surface);
+  color: var(--text-secondary); cursor: pointer; transition: background .15s, color .15s, border-color .15s; text-decoration: none;
+}
+.f-copy:hover { color: var(--accent); border-color: var(--accent); }
+.f-copy.is-ok { color: #10d9a0; border-color: rgba(16,217,160,0.45); background: rgba(16,217,160,0.1); }
+.f-code-actions { position: absolute; top: 8px; right: 8px; z-index: 2; display: flex; gap: 6px; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.f-code:hover .f-code-actions, .f-code:focus-within .f-code-actions, .f-code-actions:has(.is-ok) { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .f-code-actions { opacity: 1; pointer-events: auto; } }
+
+/* ── Code block ── */
+.f-code {
+  position: relative; background: var(--code-bg); border: 1px solid var(--code-border); border-radius: 8px;
+  padding: 16px; font-family: var(--font-mono); color: var(--code-fg); font-size: 12.5px; line-height: 1.6; overflow-x: auto;
+}
+
+/* Syntax classes — one palette for code samples and JSON */
+.sx-s { color: var(--sx-str); } .sx-n { color: var(--sx-num); } .sx-p { color: var(--sx-prop); }
+.sx-f { color: var(--sx-flag); } .sx-v { color: var(--sx-var); } .sx-k { color: var(--sx-kw); font-weight: 600; }
+.sx-c { color: var(--sx-call); } .sx-t { color: var(--sx-type); } .sx-cm { color: var(--sx-cm); font-style: italic; }
+.sx-pn { color: var(--sx-pn); } .sx-host { color: var(--sx-var); font-weight: 600; } .sx-path { color: var(--sx-str); }
+.sx-qk { color: var(--sx-kw); } .sx-qv { color: var(--sx-num); }
+.sx-b { color: var(--sx-kw); } .sx-z { color: var(--sx-cm); font-style: italic; }
+
+/* ── Response status chip ── */
+.f-status {
+  --c: var(--st-2xx);
+  font-family: var(--font-ui); font-size: 11.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: none;
+  color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+}
+.f-status--2xx { --c: var(--st-2xx); } .f-status--3xx { --c: var(--st-3xx); }
+.f-status--4xx { --c: var(--st-4xx); } .f-status--5xx, .f-status--err { --c: var(--st-5xx); }
+button.f-status { cursor: pointer; }
+
+/* ── Popover menu (More ▾, Add header ▾, ⋯) ── */
+.f-menu {
+  position: absolute; z-index: 40; min-width: 180px; padding: 6px; border-radius: 12px;
+  background: var(--bg-surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop);
+}
+.f-menu__item {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: none; border-radius: 8px;
+  background: transparent; text-align: left; cursor: pointer; font-family: var(--font-ui); font-size: 13px; color: var(--text-secondary);
+}
+.f-menu__item:hover, .f-menu__item:focus-visible { background: var(--bg-elevated); color: var(--text-primary); outline: none; }
+.f-menu__item.is-on { color: var(--accent); font-weight: 500; }
+.f-menu__item.is-danger { color: var(--danger); }
+
+/* Small icon button inside rows (reset, ⋯, ×) */
+.f-ico {
+  width: 28px; height: 28px; border-radius: 7px; border: none; background: transparent; color: var(--text-muted);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0;
+  transition: background .12s, color .12s;
+}
+.f-ico:hover, .f-ico:focus-visible { background: var(--bg-surface); color: var(--accent); outline: none; }
+.f-ico.is-danger:hover { background: rgba(255,94,122,.14); color: #ff5e7a; }
+
+/* ── Inline delete confirm inside a list row (variant D) ── */
+.f-confirm-row {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px;
+  background: var(--danger-bg); box-shadow: inset 0 0 0 1px var(--danger);
+}
+.f-confirm-row__text { flex: 1; min-width: 0; }
+.f-confirm-row__title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.f-confirm-row__sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+/* ── Dialog card ── */
+.f-dlg { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: 0 24px 60px rgba(15,22,41,0.16); }
+
+/* ── Toasts ── */
+.f-toast {
+  display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-radius: 12px;
+  background: var(--bg-surface); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(15,22,41,0.12);
+  font-size: 13px; color: var(--text-primary); width: 100%; max-width: 360px; min-height: 46px; pointer-events: auto;
+}
+.f-toast__ic { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.f-toast__ic--success { background: rgba(16,217,160,0.16); color: #10d9a0; }
+.f-toast__ic--error { background: rgba(255,94,122,0.16); color: #ff5e7a; }
+.f-toast__ic--info { background: var(--bg-elevated); color: var(--text-secondary); }
+.f-toast__tx { flex: 1; min-width: 0; line-height: 1.4; }
+.f-toast__undo { border: none; background: transparent; color: var(--accent); font-family: var(--font-ui); font-size: 13px; font-weight: 600; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+.f-toast__undo:hover { background: var(--accent-glow); }
+.f-toast__close { width: 26px; height: 26px; border: none; background: transparent; color: var(--text-muted); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; }
+.f-toast__close:hover { background: var(--bg-elevated); color: var(--text-primary); }
+
+/* ── Keys ── */
+kbd, .f-kbd {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--text-primary);
+  background: var(--bg-elevated); border: 1px solid var(--border-strong); border-bottom-width: 2px;
+  border-radius: 5px; padding: 3px 8px; min-width: 28px; text-align: center; display: inline-block;
+}
+
+/* ── Role chip ── */
+.f-role { font-family: var(--font-ui); font-weight: 600; font-size: 10.5px; color: var(--role); background: rgba(255,179,71,0.1); border: none; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+
+/* ── Touch targets on phones ── */
+@media (max-width: 600px) {
+  .f-btn { min-height: 44px; }
+  .f-inp { min-height: 44px; font-size: 14px; }
+  .f-ico { width: 44px; height: 44px; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

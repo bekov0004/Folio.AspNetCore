@@ -2,6 +2,8 @@
    variables.css — themes, reset, base
    ════════════════════════════════════════ */
 
+/* Design tokens — Folio "new version" (see Folio_Changes.txt, section C).
+   Light theme unchanged from 1.x; dark theme = "A1" neutral graphite. */
 :root {
   --bg-base: #f0f2f8;
   --bg-surface: #ffffff;
@@ -12,25 +14,53 @@
   --text-primary: #0f1629;
   --text-secondary: #3d4560;
   --text-muted: #7880a0;
-  --accent: #4f6ef7;
-  --accent-glow: rgba(79,110,247,0.15);
-  --accent-hover: #3d5ae0;
+  --text-label: #585f82;
+  /* Neutral accent: colour is kept for the logo and for meaning
+     (methods, statuses, roles); controls stay graphite. */
+  --accent: #18181b;
+  --accent-rgb: 24,24,27;
+  --accent-glow: rgba(24,24,27,0.07);
+  --accent-hover: #3f3f46;
+  --on-accent: #ffffff;
+  --danger: #d63a55;
+  --danger-bg: rgba(214,58,85,0.08);
+  --danger-btn: #d6304f;
+  --ok: #0b9a6a;
+  --ok-bg: rgba(16,217,160,0.14);
+  --dock-bg: rgba(255,255,255,0.97);
+  --dock-border: rgba(var(--accent-rgb),0.25);
+  --shadow-pop: 0 14px 34px rgba(15,22,41,0.18);
   --sidebar-w: 320px;
   --header-h: 52px;
 
-  /* JSON syntax — light mode */
-  --json-key:  #2563eb;
-  --json-str:  #16a34a;
-  --json-num:  #dc2626;
-  --json-bool: #d97706;
-  --json-null: #9ca3af;
+  /* Method / status / role colours — identical in both themes */
+  --m-get: #10d9a0; --m-post: #4da8ff; --m-put: #ffb347; --m-patch: #b57fff; --m-delete: #ff5e7a;
+  --st-2xx: #10d9a0; --st-3xx: #4da8ff; --st-4xx: #ffb347; --st-5xx: #ff5e7a;
+  --role: #ffb347;
+  --req-star: #ff5e7a;
 
-  /* Code generator syntax highlighting — light mode (reuses the JSON
-     palette above for string/number/key-ish tokens, plus dedicated colors
-     for the token kinds JSON has no equivalent for) */
-  --code-keyword: #9333ea;
-  --code-call: #b45309;
-  --code-type: #0e7490;
+  /* Code blocks + one syntax palette for code samples and JSON */
+  --code-bg: #f6f8fa;
+  --code-border: #d0d7de;
+  --code-fg: #24292f;
+  --sx-str: #099a59;  --sx-num: #e86000;  --sx-prop: #2062e3;
+  --sx-flag: #e48000; --sx-var: #0593b2;  --sx-kw: #9742f4;
+  --sx-call: #0a7bf2; --sx-type: #e02b62; --sx-cm: #808a9a;
+  --sx-pn: #9ba3b2;
+
+  /* Schema type colours */
+  --ty-string: #1f7ae0; --ty-number: #0a9c72; --ty-boolean: #8a4fe0;
+  --ty-object: #c77a10; --ty-array: #0a97a8;  --ty-required: #d63a55;
+
+  /* Legacy names kept so older rules keep working — mapped onto the palette */
+  --json-key:  var(--sx-prop);
+  --json-str:  var(--sx-str);
+  --json-num:  var(--sx-num);
+  --json-bool: var(--sx-kw);
+  --json-null: var(--sx-cm);
+  --code-keyword: var(--sx-kw);
+  --code-call: var(--sx-call);
+  --code-type: var(--sx-type);
 
   /* JSON editor textarea alignment */
   --ta-font: 'JetBrains Mono', monospace;
@@ -39,33 +69,46 @@
   --ta-pad-v: 9px;
   --ta-pad-h: 12px;
   --ta-border: 1px;
+
+  --font-ui: 'Lexend', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-title: 'Space Grotesk', 'Lexend', sans-serif;
 }
 
 .dark {
-  --bg-base: #070b14;
-  --bg-surface: #0d1120;
-  --bg-elevated: #111827;
-  --bg-sidebar: #0a0e1a;
-  --border: #1a2340;
-  --border-strong: #253060;
-  --text-primary: #d8e0f8;
-  --text-secondary: #8b97c0;
-  --text-muted: #404870;
-  --accent: #5b7fff;
-  --accent-glow: rgba(91,127,255,0.15);
-  --accent-hover: #7090ff;
+  --bg-base: #09090b;
+  --bg-surface: #121214;
+  --bg-elevated: #1a1a1d;
+  --bg-sidebar: #0c0c0e;
+  --border: #242428;
+  --border-strong: #34343a;
+  --text-primary: #f0f0f3;
+  --text-secondary: #a4a4ae;
+  --text-muted: #6f6f79;
+  --text-label: #8d8d98;
+  --accent: #f4f4f5;
+  --accent-rgb: 244,244,245;
+  --accent-glow: rgba(244,244,245,0.09);
+  --accent-hover: #ffffff;
+  --on-accent: #09090b;
+  --danger: #ff5e7a;
+  --danger-bg: rgba(255,94,122,0.12);
+  --ok: #3ddba5;
+  --ok-bg: rgba(61,219,165,0.14);
+  --dock-bg: rgba(18,18,20,0.97);
+  --dock-border: rgba(255,255,255,0.09);
+  --shadow-pop: 0 14px 34px rgba(0,0,0,0.45);
 
-  /* JSON syntax — dark mode */
-  --json-key:  #79b8ff;
-  --json-str:  #85e89d;
-  --json-num:  #f97583;
-  --json-bool: #ffab70;
-  --json-null: #6a737d;
+  --code-bg: #0e0e10;
+  --code-border: #242428;
+  --code-fg: #d0d0da;
+  --sx-str: #69ee9a;  --sx-num: #ff9f50;  --sx-prop: #72bfff;
+  --sx-flag: #f4bf5d; --sx-var: #50deec;  --sx-kw: #c290fc;
+  --sx-call: #669ffc; --sx-type: #fc6f98; --sx-cm: #6a737d;
+  --sx-pn: #7a7a85;
 
-  /* Code generator syntax highlighting — dark mode */
-  --code-keyword: #c792ea;
-  --code-call: #dcdcaa;
-  --code-type: #4ec9c9;
+  --ty-string: #4da8ff; --ty-number: #10d9a0; --ty-boolean: #b57fff;
+  --ty-object: #ffb347; --ty-array: #5cf2ff;  --ty-required: #ff5e7a;
 }
 
 /* ── Reset ── */
@@ -84,6 +127,13 @@ body {
   color: var(--text-primary);
   transition: background 0.3s, color 0.3s;
   overflow-x: hidden;
+}
+/* `hidden` on both html and body turns <body> into its own (never-scrolling)
+   scroll container, so the sticky header and #sidebarWrap stuck to it and
+   scrolled away with the page. `clip` hides the same overflow without
+   creating a scroll container. */
+@supports (overflow-x: clip) {
+  html, body { overflow-x: clip; }
 }
 
 ::selection { background: var(--accent-glow); }
