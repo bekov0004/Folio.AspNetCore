@@ -28,7 +28,7 @@ function groupEndpointsByTag(paths) {
 function endpointItemHTML(ep) {
   const roles = SPECTRA_CONFIG.showRoles !== false ? FOLIO_ROLES[`${ep.method} ${ep.path}`] : null;
   return `
-    <div class="endpoint-item" data-path="${escapeHtml(ep.path)}" data-method="${ep.method}">
+    <div class="endpoint-item${ep.deprecated ? ' is-deprecated' : ''}" data-path="${escapeHtml(ep.path)}" data-method="${ep.method}"${ep.deprecated ? ' title="Deprecated"' : ''}>
       <div class="endpoint-item__header">
         <span class="method-badge method-${ep.method.toLowerCase()}">${ep.method}</span>
         <span class="text-sm text-gray-700 dark:text-gray-300 font-mono" data-tooltip="${escapeHtml(ep.path)}">${escapeHtml(ep.path)}</span>
@@ -105,6 +105,7 @@ function filterSidebarNav(nav, query) {
 function initSearch() {
   document.getElementById('searchInput').addEventListener('input', e => {
     filterSidebarNav(document.getElementById('sidebarNav'), e.target.value);
+    if (!currentEndpointKey && typeof _renderHomeSearch === 'function') _renderHomeSearch(e.target.value.trim());
   });
 
   document.getElementById('mobileSearchInput').addEventListener('input', e => {

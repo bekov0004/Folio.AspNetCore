@@ -202,119 +202,184 @@ function searchEndpointsWelcome(query, limit = 10) {
   return { results: all.slice(0, limit), total: all.length };
 }
 
-/* ── Welcome screen ── */
+/* ── Welcome screen (MainNew) ── */
+const HOME_GUIDE_KEY = 'folio_home_guide_hidden';
+const HOME_RECENT_SHOWN = 5;
+const _ICO_CHECK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const _ICO_COPY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const _ICO_CHEV_R = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+function _homeEpRow({ path, method, summary }) {
+  return `<button type="button" class="home-ep welcome-ep-item" data-path="${escapeHtml(path)}" data-method="${method}">
+      <span class="method-badge method-${method.toLowerCase()}">${method}</span>
+      <span class="home-ep-path">${escapeHtml(path)}</span>
+      ${summary ? `<span class="home-ep-sum">${escapeHtml(summary)}</span>` : ''}
+    </button>`;
+}
+
+function _homeStep(n, done, title, text, foot) {
+  return `<div class="home-step${done ? ' is-done' : ''}">
+      <div class="home-step-hd"><span class="home-step-n">${done ? _ICO_CHECK : n}</span><span class="home-step-t">${title}</span></div>
+      <p class="home-step-p">${text}</p>
+      <div class="home-step-ft">${foot}</div>
+    </div>`;
+}
+
+function _homeGuideHtml() {
+  const env = typeof getCurrentEnv === 'function' ? getCurrentEnv() : null;
+  const envIsProd = env && /prod/i.test(env.name);
+  const envDone = typeof environments !== 'undefined' && (environments.length > 1 || currentEnvIndex > 0);
+  const schemes = apiSpec?.components?.securitySchemes || {};
+  const hasAuth = SPECTRA_CONFIG.showAuthorize !== false && Object.keys(schemes).length > 0;
+  const authCfg = hasAuth ? getAuthSchemesConfig() : {};
+  const authDone = hasAuth && Object.keys(schemes).some(n => _authIsSchemeConfigured(n, schemes[n], authCfg));
+
+  const recent = getRecentEndpoints().filter(e => apiSpec.paths?.[e.path]?.[e.method.toLowerCase()]);
+  let target = recent[0];
+  if (!target) {
+    outer: for (const [path, ms] of Object.entries(apiSpec.paths || {})) {
+      for (const m of Object.keys(ms)) if (m.toLowerCase() === 'get') { target = { path, method: 'GET' }; break outer; }
+    }
+  }
+  if (!target) { const [path, ms] = Object.entries(apiSpec.paths || {})[0] || []; if (path) target = { path, method: Object.keys(ms)[0].toUpperCase() }; }
+
+  const steps = [];
+  steps.push(_homeStep(steps.length + 1, envDone, 'Choose environment',
+    'Requests go to the selected server.' + (envIsProd ? ' Production means live data.' : ''),
+    `<span class="home-pill${envIsProd ? ' is-warn' : ' is-ok'}"><span class="home-pill-dot"></span>${escapeHtml(env?.name || 'Default')}</span>
+     <button type="button" class="f-btn f-btn--ghost f-btn--sm" id="homeEnvBtn">Change</button>`));
+  if (hasAuth) steps.push(_homeStep(steps.length + 1, authDone, 'Authorize', 'Protected endpoints need a token.',
+    `${authDone ? `<span class="home-pill is-ok">${_ICO_CHECK}Authorized</span>` : '<span class="home-pill">Not set</span>'}
+     <button type="button" class="f-btn f-btn--ghost f-btn--sm" id="homeAuthBtn">${authDone ? 'Manage' : 'Authorize'}</button>`));
+  steps.push(_homeStep(steps.length + 1, false, 'Send a request',
+    'Open an endpoint from a group or from Recent, fill in the fields and press Send.',
+    target ? `<button type="button" class="f-btn f-btn--ghost f-btn--sm home-open" data-path="${escapeHtml(target.path)}" data-method="${target.method}">Open ${target.method} <span class="home-open-path">${escapeHtml(target.path)}</span></button>` : ''));
+  return `<div class="home-steps home-steps--${steps.length}">${steps.join('')}</div>`;
+}
+
 function renderWelcome() {
   const content = document.getElementById('content');
-  const info    = apiSpec.info    || {};
-  const server  = apiSpec.servers?.[0]?.url || '';
+  const info    = apiSpec.info || {};
+  const env     = typeof getCurrentEnv === 'function' ? getCurrentEnv() : null;
+  const baseUrl = env?.baseUrl || apiSpec.servers?.[0]?.url || window.location.origin;
+  const version = info.version ? String(info.version).replace(/^v/i, '') : '';
 
-  // Count endpoints by method
-  const counts = {};
+  const groups = groupEndpointsByTag(apiSpec.paths || {});
+  const tagDesc = Object.fromEntries((apiSpec.tags || []).map(t => [t.name, t.description || '']));
   let total = 0;
-  for (const methods of Object.values(apiSpec.paths || {})) {
-    for (const m of Object.keys(methods)) {
-      const u = m.toUpperCase();
-      if (!HTTP_METHODS.includes(u)) continue;
-      counts[u] = (counts[u] || 0) + 1;
-      total++;
-    }
-  }
-  const chips = ['GET','POST','PUT','PATCH','DELETE']
-    .filter(m => counts[m])
-    .map(m => `<span class="method-badge method-${m.toLowerCase()}" style="font-size:11px;">${m} · ${counts[m]}</span>`)
-    .join('');
+  const groupCards = Object.entries(groups).map(([tag, eps]) => {
+    total += eps.length;
+    const counts = {};
+    eps.forEach(e => counts[e.method] = (counts[e.method] || 0) + 1);
+    const dots = HTTP_METHODS.filter(m => counts[m]).map(m =>
+      `<span class="home-dot-c"><span class="home-dot m-${m.toLowerCase()}"></span>${counts[m]} ${m}</span>`).join('');
+    return `<button type="button" class="home-grp" data-tag="${escapeHtml(tag)}">
+        <span class="home-grp-hd"><span class="home-grp-name">${escapeHtml(tag)}</span><span class="home-grp-n">${eps.length}${_ICO_CHEV_R}</span></span>
+        ${tagDesc[tag] ? `<span class="home-grp-desc">${escapeHtml(String(tagDesc[tag]).split('\n')[0])}</span>` : ''}
+        <span class="home-grp-dots">${dots}</span>
+      </button>`;
+  }).join('');
+  const nGroups = Object.keys(groups).length;
 
-  // Recent (filter out stale ones)
-  const recent = getRecentEndpoints()
-    .filter(e => apiSpec.paths?.[e.path]?.[e.method.toLowerCase()]);
-
-  const epItem = ({ path, method, summary }) => `
-    <div class="welcome-ep-item" data-path="${escapeHtml(path)}" data-method="${method}">
-      <span class="method-badge method-${method.toLowerCase()}" style="font-size:10px;padding:2px 6px;flex-shrink:0;">${method}</span>
-      <span class="welcome-ep-path">${escapeHtml(path)}</span>
-      ${summary ? `<span class="welcome-ep-summary">${escapeHtml(summary)}</span>` : ''}
-    </div>`;
+  const recent = getRecentEndpoints().filter(e => apiSpec.paths?.[e.path]?.[e.method.toLowerCase()]).slice(0, HOME_RECENT_SHOWN);
+  const guideHidden = localStorage.getItem(HOME_GUIDE_KEY) === '1';
 
   content.innerHTML = `
-    <div class="welcome-card">
-
-      <div class="welcome-api-header">
-        <div class="welcome-api-icon">
-          <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-                  d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-          </svg>
+    <div class="home">
+      <div class="home-hero">
+        <div class="home-title-row">
+          <h1 class="home-title">${escapeHtml(info.title || 'API Documentation')}</h1>
+          ${version ? `<span class="home-ver">v${escapeHtml(version)}</span>` : ''}
         </div>
-        <div style="min-width:0;">
-          <div class="welcome-api-title-row">
-            <span class="welcome-api-name">${escapeHtml(info.title || 'API Documentation')}</span>
-            ${info.version ? `<span class="welcome-api-version">v${escapeHtml(info.version)}</span>` : ''}
+        ${info.description ? `<div class="home-desc">${escapeHtml(String(info.description).split('\n\n')[0])}</div>` : ''}
+        <div class="home-meta">
+          <div class="home-base">
+            <span class="home-base-l">Base URL</span>
+            <span class="home-base-u" id="homeBaseUrl">${escapeHtml(baseUrl)}</span>
+            <button type="button" class="home-base-copy" id="homeCopyBase" aria-label="Copy base URL" data-tooltip="Copy">${_ICO_COPY}</button>
           </div>
-          ${info.description ? `<p class="welcome-api-desc">${escapeHtml(info.description)}</p>` : ''}
-          ${server ? `<p class="welcome-api-server">${escapeHtml(server)}</p>` : ''}
+          <span class="home-keys">Press <kbd>/</kbd> to search · <kbd>?</kbd> for shortcuts</span>
         </div>
       </div>
 
-      <div class="welcome-stats-row">
-        <span class="welcome-total">${total} endpoint${total === 1 ? '' : 's'}</span>
-        <div class="welcome-method-chips">${chips}</div>
+      <div id="homeSearchResults" class="home-sec" hidden></div>
+
+      <div id="homeMain">
+        <section class="home-sec">
+          <div class="home-sec-hd"><h2 class="home-sec-t">Get started</h2><button type="button" class="home-link" id="homeGuideToggle">${guideHidden ? 'Show guide' : 'Hide guide'}</button></div>
+          ${guideHidden ? '' : _homeGuideHtml()}
+        </section>
+
+        ${recent.length ? `
+        <section class="home-sec" id="welcomeRecent">
+          <div class="home-sec-hd"><h2 class="home-sec-t">Recent</h2><button type="button" class="home-link" id="homeClearRecent">Clear</button></div>
+          <div class="home-eps">${recent.map(_homeEpRow).join('')}</div>
+        </section>` : ''}
+
+        <section class="home-sec">
+          <div class="home-sec-hd"><h2 class="home-sec-t">API groups</h2><span class="home-sec-meta">${total} endpoint${total === 1 ? '' : 's'} in ${nGroups} group${nGroups === 1 ? '' : 's'}</span></div>
+          <div class="home-grps">${groupCards}</div>
+        </section>
       </div>
-
-      <div class="welcome-search-section">
-        <div class="welcome-search-wrap">
-          <svg class="welcome-search-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="8" stroke-width="2.5"/>
-            <path d="m21 21-4.35-4.35" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
-          <input type="text" id="welcomeSearch" class="welcome-search-input"
-                 placeholder="Search endpoints..." autocomplete="off" spellcheck="false">
-        </div>
-        <div id="welcomeSearchResults" class="welcome-ep-list" style="display:none;margin-top:10px;"></div>
-      </div>
-
-      ${recent.length ? `
-        <div id="welcomeRecent">
-          <div class="welcome-section-label">Recent</div>
-          <div class="welcome-ep-list">${recent.map(epItem).join('')}</div>
-        </div>` : ''}
-
     </div>`;
 
-  // Search
-  const searchInput   = document.getElementById('welcomeSearch');
-  const searchResults = document.getElementById('welcomeSearchResults');
-  const recentSection = document.getElementById('welcomeRecent');
-
-  function renderWelcomeSearchResults(q, showAll) {
-    const { results: found, total } = searchEndpointsWelcome(q, showAll ? Infinity : 10);
-    const moreBtn = total > found.length
-      ? `<button type="button" id="welcomeSearchShowAll" style="margin:8px 4px 0;">Show all ${total}</button>`
-      : '';
-    searchResults.innerHTML = found.length
-      ? found.map(epItem).join('') + moreBtn
-      : '<p class="welcome-no-results">Nothing found</p>';
-    searchResults.querySelectorAll('.welcome-ep-item').forEach(el =>
-      el.addEventListener('click', () => openEndpoint(el.dataset.path, el.dataset.method)));
-    document.getElementById('welcomeSearchShowAll')?.addEventListener('click', () => {
-      renderWelcomeSearchResults(q, true);
-    });
-    searchResults.style.display = '';
-  }
-
-  searchInput.addEventListener('input', () => {
-    const q = searchInput.value.trim();
-    if (!q) {
-      searchResults.style.display = 'none';
-      if (recentSection) recentSection.style.display = '';
-      return;
-    }
-    if (recentSection) recentSection.style.display = 'none';
-    renderWelcomeSearchResults(q, false);
+  const root = content.querySelector('.home');
+  root.addEventListener('click', e => {
+    const ep = e.target.closest('.home-ep, .home-open');
+    if (ep) { openEndpoint(ep.dataset.path, ep.dataset.method); return; }
+    const grp = e.target.closest('.home-grp');
+    if (grp) { _homeRevealGroup(grp.dataset.tag); return; }
   });
+  document.getElementById('homeCopyBase').addEventListener('click', ev => flashCopied(ev.currentTarget, baseUrl));
+  document.getElementById('homeGuideToggle').addEventListener('click', () => {
+    localStorage.setItem(HOME_GUIDE_KEY, guideHidden ? '0' : '1');
+    renderWelcome();
+  });
+  document.getElementById('homeClearRecent')?.addEventListener('click', () => {
+    const saved = getRecentEndpoints();
+    try { localStorage.removeItem(RECENT_KEY); } catch {}
+    renderWelcome();
+    showToast('Recent cleared', 'info', { undo: () => { localStorage.setItem(RECENT_KEY, JSON.stringify(saved)); renderWelcome(); } });
+  });
+  document.getElementById('homeEnvBtn')?.addEventListener('click', ev => { ev.stopPropagation(); openEnvPanel(); });
+  document.getElementById('homeAuthBtn')?.addEventListener('click', () => openAuthorizeModal());
 
-  // Recent — clicks
-  document.querySelectorAll('#welcomeRecent .welcome-ep-item').forEach(el =>
-    el.addEventListener('click', () => openEndpoint(el.dataset.path, el.dataset.method)));
+  const q = document.getElementById('searchInput')?.value.trim();
+  if (q) _renderHomeSearch(q);
+}
+
+/* Sidebar search mirrors into the home page: results replace Recent/Groups while typing */
+function _renderHomeSearch(q, showAll) {
+  const box  = document.getElementById('homeSearchResults');
+  const main = document.getElementById('homeMain');
+  if (!box || !main) return;
+  if (!q) { box.hidden = true; main.hidden = false; return; }
+  const { results, total } = searchEndpointsWelcome(q, showAll ? Infinity : 10);
+  box.innerHTML = `
+    <div class="home-sec-hd"><h2 class="home-sec-t">Results</h2><span class="home-sec-meta">${total} match${total === 1 ? '' : 'es'}</span></div>
+    ${results.length ? `<div class="home-eps">${results.map(_homeEpRow).join('')}</div>` : `<p class="home-empty">Nothing matches “${escapeHtml(q)}”.</p>`}
+    ${total > results.length ? `<button type="button" class="home-link" id="homeShowAll" style="margin-top:10px;">Show all ${total}</button>` : ''}`;
+  box.hidden = false; main.hidden = true;
+  box.querySelectorAll('.home-ep').forEach(el => el.addEventListener('click', () => openEndpoint(el.dataset.path, el.dataset.method)));
+  document.getElementById('homeShowAll')?.addEventListener('click', () => _renderHomeSearch(q, true));
+}
+
+function _homeRevealGroup(tag) {
+  const pick = navs => {
+    for (const nav of navs) {
+      const grp = [...(nav?.querySelectorAll('.sidebar-group') || [])].find(g => g.firstElementChild?.textContent.trim() === tag);
+      if (grp && grp.offsetParent !== null) return grp;
+    }
+    return null;
+  };
+  let grp = pick([document.getElementById('sidebarNav')]);
+  if (!grp) {
+    document.getElementById('mobileMenuBtn')?.click();
+    grp = pick([document.getElementById('mobileSidebarNav')]);
+  }
+  if (!grp) return;
+  grp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  grp.classList.remove('is-flash'); void grp.offsetWidth; grp.classList.add('is-flash');
 }
 
 /* ── Navigate home ── */

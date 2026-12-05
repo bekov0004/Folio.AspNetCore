@@ -23,6 +23,7 @@
     <RepositoryUrl>https://github.com/bekov0004/Folio.AspNetCore</RepositoryUrl>
     <PackageProjectUrl>https://github.com/bekov0004/Folio.AspNetCore</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
@@ -40,23 +41,28 @@
        public repo, not pulled from a private source. -->
   <ItemGroup>
     <EmbeddedResource Include="../../assets/ui/index.html">
-      <Link>wwwroot/index.html</Link>
+      <Link>wwwroot\index.html</Link>
     </EmbeddedResource>
     <EmbeddedResource Include="../../assets/ui/css/**/*.css">
-      <Link>wwwroot/css/%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <Link>wwwroot\css\%(RecursiveDir)%(Filename)%(Extension)</Link>
     </EmbeddedResource>
     <EmbeddedResource Include="../../assets/ui/js/**/*.js">
-      <Link>wwwroot/js/%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <Link>wwwroot\js\%(RecursiveDir)%(Filename)%(Extension)</Link>
     </EmbeddedResource>
     <!-- Self-hosted fonts (Google Fonts) — the UI makes zero external
          requests and works fully offline. -->
     <EmbeddedResource Include="../../assets/ui/fonts/**/*.woff2">
-      <Link>wwwroot/fonts/%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <Link>wwwroot\fonts\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </EmbeddedResource>
+    <!-- Logo and favicons -->
+    <EmbeddedResource Include="../../assets/ui/img/**/*.png">
+      <Link>wwwroot\img\%(RecursiveDir)%(Filename)%(Extension)</Link>
     </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="\" Condition="Exists('../../README.md')" />
+    <None Include="../../assets/icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>

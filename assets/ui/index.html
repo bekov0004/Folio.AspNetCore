@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SIMPLE WEB API Documentation</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png">
+  <link rel="apple-touch-icon" href="img/favicon-192.png">
 
   <!-- Everything below is served locally (bundled into the package) — no
        external requests, works fully offline. -->
@@ -23,6 +26,7 @@
 
   <!-- Styles -->
   <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/sidebar.css">
   <link rel="stylesheet" href="css/env-panel.css">
@@ -39,11 +43,8 @@
 <!-- ════ HEADER ════ -->
 <header>
   <div class="header-brand tooltip-below" id="headerBrand" data-tooltip="Home page">
-    <div class="header-logo">
-      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-              d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-      </svg>
+    <div class="header-logo" aria-hidden="true">
+      <img src="img/folio-leaf.png" alt="" width="28" height="28">
     </div>
     <span class="header-title" id="headerTitleText">SIMPLE WEB API</span>
     <span class="header-badge">v1</span>
@@ -241,7 +242,7 @@
   <div id="mobileEndpointsModal" class="modal-overlay">
     <div class="modal w-full h-screen p-5 flex flex-col">
       <div class="flex justify-between items-center mb-4">
-        <h3 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--text-primary);">Endpoints</h3>
+        <h3 style="font-family:'Lexend', sans-serif;font-size:17px;font-weight:700;color:var(--text-primary);">Endpoints</h3>
         <span id="closeMobileMenu" class="close-modal">&times;</span>
       </div>
       <input type="text" id="mobileSearchInput" class="search-input" placeholder="Search..." style="margin-bottom:12px;">
@@ -255,12 +256,9 @@
       <div class="bg-white rounded-lg shadow-md p-4 dark:bg-gray-800 dark:shadow-lg">
         <div class="welcome-screen">
           <div class="welcome-icon">
-            <svg width="28" height="28" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color:var(--accent)">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-            </svg>
+            <img class="welcome-logo" src="img/folio-leaf.png" alt="" width="56" height="56">
           </div>
-          <h2 style="font-family:'Syne',sans-serif;font-size:20px;font-weight:800;margin-bottom:8px;color:var(--text-primary);text-transform:none!important;border:none!important;padding:0!important;">
+          <h2 style="font-family:'Lexend', sans-serif;font-size:20px;font-weight:800;margin-bottom:8px;color:var(--text-primary);text-transform:none!important;border:none!important;padding:0!important;">
             Welcome
           </h2>
           <p style="color:var(--text-muted);font-size:13px;">Loading OpenAPI spec...</p>
@@ -274,23 +272,34 @@
 
 <!-- Examples -->
 <div id="examplesModal" class="modal-overlay">
-  <div class="modal flex flex-col md:flex-row gap-0 max-w-6xl w-full" style="overflow:hidden;">
-    <div style="width:100%;max-width:320px;padding:24px;border-right:1px solid var(--border);">
-      <div class="flex justify-between items-center" style="margin-bottom:16px;">
-        <h3 style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text-primary);">My examples</h3>
-        <span class="close-modal" id="closeExamplesModal" style="color:var(--text-muted);">&times;</span>
+  <div class="modal ex-modal" role="dialog" aria-modal="true" aria-labelledby="exTitle">
+    <div class="ex-hd">
+      <div style="min-width:0;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h3 class="f-title" id="exTitle">My examples</h3>
+          <span class="gh-modal-mode-badge gh-badge--endpoint" id="exEpBadge"></span>
+        </div>
+        <p class="f-subtitle">Request bodies you saved for this endpoint. They are stored in this browser.</p>
       </div>
-      <div id="examplesList" class="max-h-[60vh] overflow-y-auto pr-1 space-y-2"></div>
+      <button type="button" class="f-ico close-modal" id="closeExamplesModal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <div style="flex:1;padding:24px;display:flex;flex-direction:column;gap:12px;">
-      <h4 style="font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.8px;">Request body</h4>
-      <div id="examplePreview" style="flex:1;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;padding:14px;font-family:'JetBrains Mono',monospace;font-size:12px;overflow-x:auto;height:calc(60vh - 80px);color:var(--text-primary);">
-        <p style="color:var(--text-muted);">Select an example on the left</p>
+    <div class="ex-split">
+      <div class="ex-side">
+        <div id="examplesList" class="ex-list"></div>
+        <div id="exUndo"></div>
       </div>
-      <div style="display:flex;justify-content:flex-end;">
-        <button id="applyExampleBtn" style="background:var(--accent);color:white;border:none;padding:9px 20px;border-radius:8px;font-family:'Lexend',sans-serif;font-weight:600;font-size:13px;cursor:pointer;opacity:0.5;" disabled>
-          Apply
-        </button>
+      <div class="ex-main">
+        <h4 class="ex-st">Request body</h4>
+        <div id="examplePreview" class="ex-preview f-code"></div>
+        <div class="ex-ft">
+          <div class="ex-hint"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 16v-4M12 8h.01"/></svg>Replaces the current request body</div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="cancelExamplesBtn" class="f-btn f-btn--ghost">Cancel</button>
+            <button type="button" id="applyExampleBtn" class="f-btn f-btn--primary" disabled>Apply</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -298,84 +307,110 @@
 
 <!-- Environment settings -->
 <div id="envModal" class="modal-overlay">
-  <div class="modal" style="max-width:440px;padding:28px;">
-    <h3 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--text-primary);margin-bottom:20px;">Environment settings</h3>
-    <div style="display:flex;flex-direction:column;gap:14px;">
+  <div class="modal env-modal" role="dialog" aria-modal="true" aria-labelledby="envModalTitle">
+    <h3 class="f-title" id="envModalTitle">Environment settings</h3>
+    <p class="f-subtitle" id="envModalSub"></p>
+    <div class="env-form">
       <div>
-        <label style="display:block;font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:5px;">Name</label>
-        <input type="text" id="envName" class="tc-input">
+        <label class="env-lb" for="envName">Name</label>
+        <div class="env-fld" id="envNameFld"><input type="text" id="envName" autocomplete="off" spellcheck="false" placeholder="e.g. Staging"></div>
+        <div class="env-err" id="envNameErr" hidden></div>
       </div>
       <div>
-        <label style="display:block;font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:5px;">Base URL</label>
-        <input type="text" id="envBaseUrl" placeholder="https://api.example.com" class="tc-input" style="font-family:'JetBrains Mono',monospace;font-size:12px;">
+        <label class="env-lb" for="envBaseUrl">Base URL</label>
+        <div class="env-fld" id="envUrlFld"><input type="text" id="envBaseUrl" class="mono" placeholder="https://api.example.com" autocomplete="off" spellcheck="false"></div>
+        <div class="env-err" id="envUrlErr" hidden></div>
+        <div class="env-hl" id="envUrlHint" hidden>This is the origin of this site, so it cannot be changed.</div>
       </div>
-      <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin:0;">
-        The auth token and extra headers are now set in
-        "Global headers" — they apply to all environments at once.
-      </p>
+      <div>
+        <div class="env-hd-row">
+          <span class="env-lb" style="margin:0;">Headers for this environment</span>
+          <button type="button" class="gh-ovb" id="envAddHeaderBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add header
+          </button>
+        </div>
+        <div id="envHeadersList"></div>
+      </div>
+      <div class="env-note">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;margin-top:2px;"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 16v-4M12 8h.01"/></svg>
+        <span>Global headers are sent to every environment; headers above are sent only to this one. Endpoint headers override both. <button type="button" class="env-lk" id="envOpenGhBtn">Open Global headers</button></span>
+      </div>
     </div>
-    <div style="margin-top:20px;display:flex;justify-content:flex-end;gap:8px;align-items:center;">
-      <button id="deleteEnvBtn">Delete</button>
-      <button id="cancelEnvBtn">Cancel</button>
-      <button id="saveEnvBtn">Save</button>
+    <div id="envDeleteConfirm"></div>
+    <div class="env-ft">
+      <button type="button" id="deleteEnvBtn" class="env-tx">Delete</button>
+      <span style="flex:1;"></span>
+      <button type="button" id="cancelEnvBtn" class="f-btn f-btn--ghost">Cancel</button>
+      <button type="button" id="saveEnvBtn" class="f-btn f-btn--primary">Save</button>
     </div>
   </div>
 </div>
 
 <!-- Confirm dialog -->
 <div id="confirmModal" class="modal-overlay">
-  <div class="modal" style="max-width:380px;padding:28px;">
-    <div style="display:flex;align-items:flex-start;gap:14px;margin-bottom:20px;">
-      <div style="width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:rgba(255,94,122,0.12);border:1px solid rgba(255,94,122,0.25);">
-        <svg width="18" height="18" fill="none" stroke="#ff5e7a" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-        </svg>
-      </div>
-      <div>
-        <div id="confirmTitle" style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:6px;">Confirmation</div>
-        <div id="confirmMessage" style="font-size:13px;color:var(--text-secondary);line-height:1.5;"></div>
-      </div>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;">
-      <button id="confirmCancel" style="background:var(--bg-elevated);color:var(--text-secondary);border:1px solid var(--border);font-family:'Lexend',sans-serif;font-size:13px;font-weight:500;border-radius:8px;padding:8px 18px;cursor:pointer;">Cancel</button>
-      <button id="confirmOk"     style="background:#ff5e7a;color:white;border:none;font-family:'Lexend',sans-serif;font-size:13px;font-weight:600;border-radius:8px;padding:8px 18px;cursor:pointer;">Confirm</button>
+  <div class="modal f-dlg dlg-sm" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+    <h3 class="f-title" id="confirmTitle">Are you sure?</h3>
+    <p class="f-subtitle" id="confirmMessage"></p>
+    <div class="dlg-ft">
+      <button type="button" id="confirmCancel" class="f-btn f-btn--ghost">Cancel</button>
+      <button type="button" id="confirmOk" class="f-btn f-btn--danger">Confirm</button>
     </div>
   </div>
 </div>
 
 <!-- Prompt dialog -->
 <div id="promptModal" class="modal-overlay">
-  <div class="modal" style="max-width:400px;padding:28px;">
-    <div style="margin-bottom:16px;">
-      <div id="promptTitle" style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:14px;"></div>
-      <input type="text" id="promptInput" class="tc-input" />
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;">
-      <button id="promptCancel" style="background:var(--bg-elevated);color:var(--text-secondary);border:1px solid var(--border);font-family:'Lexend',sans-serif;font-size:13px;font-weight:500;border-radius:8px;padding:8px 18px;cursor:pointer;">Cancel</button>
-      <button id="promptOk"     style="background:var(--accent);color:white;border:none;font-family:'Lexend',sans-serif;font-size:13px;font-weight:600;border-radius:8px;padding:8px 18px;cursor:pointer;">Save</button>
+  <div class="modal f-dlg dlg-sm" role="dialog" aria-modal="true" aria-labelledby="promptTitle">
+    <h3 class="f-title" id="promptTitle"></h3>
+    <label class="env-lb" for="promptInput" id="promptLabel" style="margin-top:18px;">Name</label>
+    <div class="env-fld" id="promptFld"><input type="text" id="promptInput" autocomplete="off" spellcheck="false"></div>
+    <div class="env-err" id="promptErr" hidden><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 8v4M12 16h.01"/></svg><span></span></div>
+    <div class="dlg-ft">
+      <button type="button" id="promptCancel" class="f-btn f-btn--ghost">Cancel</button>
+      <button type="button" id="promptOk" class="f-btn f-btn--primary">Save</button>
     </div>
   </div>
 </div>
 
 <!-- Models browser -->
 <div id="modelsModal" class="modal-overlay">
-  <div class="modal models-modal-inner">
+  <div class="modal models-modal-inner" role="dialog" aria-modal="true" aria-labelledby="modelsTitle">
     <!-- Left: model list -->
     <div class="models-left-panel">
       <div class="models-panel-hd">
-        <div>
-          <h3 style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text-primary);margin:0 0 2px;">Models</h3>
-          <span id="modelsModalCount" style="font-size:11px;color:var(--text-muted);font-family:'Lexend',sans-serif;"></span>
-        </div>
-        <span class="close-modal" id="closeModelsModal">&times;</span>
+        <h3 class="f-title md-title" id="modelsTitle">Models</h3>
+        <span id="modelsModalCount" class="md-count"></span>
+        <button type="button" class="f-ico close-modal md-close-m" id="closeModelsModalList" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <input type="text" id="modelsSearch" class="models-search" placeholder="Search models..." autocomplete="off" spellcheck="false">
+      <div class="md-search">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="m20 20-3.5-3.5"/></svg>
+        <input type="text" id="modelsSearch" placeholder="Search models…" autocomplete="off" spellcheck="false" aria-label="Search models">
+      </div>
       <div id="modelsList" class="models-list"></div>
     </div>
     <!-- Right: model schema -->
     <div class="models-right-panel">
-      <div id="modelsSchemaTitle" class="models-schema-title"></div>
+      <div class="md-head">
+        <div style="min-width:0;flex:1;">
+          <button type="button" class="md-back" id="modelsBackBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Models</button>
+          <div class="md-name-row"><span id="modelsSchemaTitle" class="models-schema-title"></span><span id="modelsSchemaKind" class="md-kind"></span></div>
+          <p id="modelsSchemaDesc" class="md-desc"></p>
+        </div>
+        <button type="button" class="f-ico close-modal" id="closeModelsModal" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="md-bar">
+        <div class="f-seg md-view" role="tablist" aria-label="View">
+          <button type="button" class="f-seg__btn" data-view="table">Table</button>
+          <button type="button" class="f-seg__btn" data-view="schema">Schema</button>
+        </div>
+        <span style="flex:1;"></span>
+        <button type="button" class="md-gl" data-fold="collapse">Collapse all</button>
+        <button type="button" class="md-gl" data-fold="expand">Expand all</button>
+      </div>
       <div id="modelsSchemaBody" class="models-schema-body"></div>
     </div>
   </div>
@@ -383,14 +418,18 @@
 
 <!-- Schema viewer -->
 <div id="schemaModal" class="modal-overlay">
-  <div class="modal" style="max-width:860px;width:94%;display:flex;flex-direction:column;max-height:82vh;">
-    <div style="padding:18px 22px 14px;border-bottom:1px solid var(--border);flex-shrink:0;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-        <div id="schemaModalTitle" style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;overflow:hidden;"></div>
-        <span class="close-modal" id="closeSchemaModal" style="flex-shrink:0;">&times;</span>
+  <div class="modal sch-modal" role="dialog" aria-modal="true" aria-label="Endpoint schema">
+    <div class="sch-hd">
+      <div id="schemaModalTitle" class="sch-title"></div>
+      <div class="f-seg md-view" role="tablist" aria-label="View">
+        <button type="button" class="f-seg__btn" data-view="table">Table</button>
+        <button type="button" class="f-seg__btn" data-view="schema">Schema</button>
       </div>
+      <button type="button" class="f-ico close-modal" id="closeSchemaModal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <div id="schemaModalBody" style="flex:1;overflow-y:auto;padding:14px 22px 20px;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent;"></div>
+    <div id="schemaModalBody" class="sch-body"></div>
   </div>
 </div>
 
@@ -398,19 +437,18 @@
 <div id="globalHeadersModal" class="modal-overlay">
   <div class="gh-modal">
 
-    <!-- Header -->
+    <!-- Header: constant title, subtitle per tab; a badge only for Endpoint / From spec -->
     <div class="gh-modal-hd">
-      <div class="gh-modal-hd-left">
-        <div class="gh-modal-hd-icon" id="ghModalIcon"></div>
-        <div style="min-width:0;">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
-            <h3 class="gh-modal-title"></h3>
-            <span class="gh-modal-mode-badge" id="ghModalModeBadge"></span>
-          </div>
-          <p class="gh-modal-subtitle" id="ghModalSubtitle"></p>
+      <div style="min-width:0;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h3 class="f-title gh-modal-title" id="ghModalTitle">Headers</h3>
+          <span class="gh-modal-mode-badge" id="ghModalModeBadge"></span>
         </div>
+        <p class="f-subtitle gh-modal-subtitle" id="ghModalSubtitle"></p>
       </div>
-      <span class="close-modal" id="closeGhModal">&times;</span>
+      <button type="button" class="f-ico close-modal" id="closeGhModal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
 
     <!-- Tabs by source: Global / Endpoint headers / From spec.
@@ -424,8 +462,8 @@
     <div class="gh-modal-ft">
       <div class="gh-modal-ft-hint" id="ghModalHint"></div>
       <div style="display:flex;gap:8px;" id="ghModalFooterActions">
-        <button id="ghCancelBtn" class="gh-btn-cancel">Cancel</button>
-        <button id="ghSaveBtn" class="gh-btn-save">Save</button>
+        <button type="button" id="ghCancelBtn" class="f-btn f-btn--ghost">Cancel</button>
+        <button type="button" id="ghSaveBtn" class="f-btn f-btn--primary">Save</button>
       </div>
     </div>
 
@@ -434,51 +472,45 @@
 
 <!-- Authorize (OpenAPI security schemes) -->
 <div id="authorizeModal" class="modal-overlay">
-  <div class="modal" style="max-width:520px;width:100%;padding:24px;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-      <h3 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--text-primary);">Authorization</h3>
-      <span class="close-modal" id="closeAuthorizeModal">&times;</span>
+  <div class="modal au-modal" role="dialog" aria-modal="true" aria-labelledby="auTitle">
+    <div class="au-hd">
+      <div>
+        <h3 class="f-title" id="auTitle">Authorization</h3>
+        <p class="f-subtitle">Security schemes from the API spec. Values are applied to requests automatically.</p>
+      </div>
+      <button type="button" class="f-ico close-modal" id="closeAuthorizeModal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <p style="color:var(--text-muted);font-size:12.5px;margin-bottom:16px;">
-      Security schemes from the API spec. Values set here are automatically applied to requests.
-    </p>
-    <div id="authSchemesList" style="display:flex;flex-direction:column;gap:14px;max-height:60vh;overflow-y:auto;"></div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:20px;">
-      <button id="authorizeCloseBtn" class="gh-btn-cancel">Close</button>
+    <div id="authSchemesList" class="au-body"></div>
+    <div class="au-ft">
+      <div class="au-summary" id="authSummary"></div>
+      <button type="button" id="authorizeCloseBtn" class="f-btn f-btn--ghost">Close</button>
     </div>
   </div>
 </div>
 
 <!-- Keyboard shortcuts -->
 <div id="shortcutsModal" class="modal-overlay">
-  <div class="modal" style="max-width:400px;padding:28px;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
-      <h3 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--text-primary);">Keyboard shortcuts</h3>
-      <span class="close-modal" id="closeShortcutsModal">&times;</span>
+  <div class="modal f-dlg dlg-sc" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+    <div class="dlg-hd">
+      <h3 class="f-title" id="shortcutsTitle">Keyboard shortcuts</h3>
+      <button type="button" class="f-ico close-modal" id="closeShortcutsModal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <div class="shortcuts-list">
-      <div class="shortcut-row">
-        <span class="shortcut-desc">Search endpoints</span>
-        <kbd>/</kbd>
-      </div>
-      <div class="shortcut-row">
-        <span class="shortcut-desc">Send request</span>
-        <div class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></div>
-      </div>
-      <div class="shortcut-row">
-        <span class="shortcut-desc">Close window</span>
-        <kbd>Esc</kbd>
-      </div>
-      <div class="shortcut-row">
-        <span class="shortcut-desc">This cheat sheet</span>
-        <kbd>?</kbd>
-      </div>
-    </div>
+    <div class="sc-grp">Navigation</div>
+    <div class="shortcut-row"><span class="shortcut-desc">Search endpoints</span><kbd>/</kbd></div>
+    <div class="sc-grp">Requests</div>
+    <div class="shortcut-row"><span class="shortcut-desc">Send request</span><div class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></div></div>
+    <div class="sc-grp">Window</div>
+    <div class="shortcut-row"><span class="shortcut-desc">Close window</span><kbd>Esc</kbd></div>
+    <div class="shortcut-row"><span class="shortcut-desc">Show this cheat sheet</span><kbd>?</kbd></div>
   </div>
 </div>
 
 <!-- Toast container -->
-<div id="toastContainer" style="position:fixed;top:18px;right:18px;z-index:200;display:flex;flex-direction:column;gap:8px;pointer-events:none;"></div>
+<div id="toastContainer" class="f-toasts" aria-live="polite"></div>
 
 <!-- ════ SCRIPTS (order matters — dependencies first) ════ -->
 <script src="js/utils.js"></script>
