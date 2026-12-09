@@ -5,20 +5,42 @@
    prettify / minify
    ════════════════════════════════════════ */
 
+let _jsonErrLine = 0;   // 1-based line of the current JSON error (0 = none)
+
 /**
- * Updates the highlight backdrop and adjusts the textarea height
+ * Updates the highlight backdrop and adjusts the textarea height.
+ * Each logical line is its own block so the gutter number (::before)
+ * sits on the first visual row even when a long line wraps.
  */
 function syncHighlight(ta) {
   const bd = document.getElementById('jsonHlBackdrop');
   if (!bd) return;
-  bd.innerHTML = highlightJson(ta.value) + '\n';
+  const lines = highlightJson(ta.value).split('\n');
+  bd.innerHTML = lines.map((l, i) =>
+    `<div class="hl-ln${_jsonErrLine === i + 1 ? ' err' : ''}" data-n="${i + 1}">${l || '&#8203;'}</div>`).join('');
   ta.style.height = 'auto';
   ta.style.height = Math.max(160, ta.scrollHeight) + 'px';
   bd.style.height  = ta.style.height;
 }
 
+/* Turns a JSON.parse error into { line, text } — V8 reports either
+   "(line N column M)" or "at position P". */
+function _jsonErrorInfo(e, src) {
+  const msg = String(e.message || e);
+  let line = 0;
+  const lm = msg.match(/line (\d+)/i);
+  if (lm) line = Number(lm[1]);
+  else {
+    const pm = msg.match(/position (\d+)/i);
+    if (pm) line = src.slice(0, Number(pm[1])).split('\n').length;
+  }
+  let text = msg.replace(/\s*in JSON at position \d+.*$/i, '').replace(/\s*\(line \d+ column \d+\)/i, '').trim();
+  text = text.charAt(0).toLowerCase() + text.slice(1);
+  return { line, text };
+}
+
 /**
- * Validates the textarea content and updates the status indicator
+ * Validates the textarea content and updates the status pill
  */
 function validateJson(ta) {
   const wrap   = document.getElementById('jsonEditorWrap');
@@ -26,25 +48,26 @@ function validateJson(ta) {
   const errMsg = document.getElementById('jsonErrorMsg');
   if (!wrap || !status) return;
 
-  if (!ta.value.trim()) {
+  const setValid = () => {
+    _jsonErrLine = 0;
     wrap.classList.remove('has-error');
     status.className = 'json-status valid';
     status.querySelector('.json-status-text').textContent = 'Valid JSON';
     if (errMsg) errMsg.textContent = '';
-    return;
-  }
+  };
+  if (!ta.value.trim()) return setValid();
 
   try {
     JSON.parse(ta.value);
-    wrap.classList.remove('has-error');
-    status.className = 'json-status valid';
-    status.querySelector('.json-status-text').textContent = 'Valid JSON';
-    if (errMsg) errMsg.textContent = '';
+    setValid();
   } catch (e) {
+    const { line, text } = _jsonErrorInfo(e, ta.value);
+    _jsonErrLine = line;
     wrap.classList.add('has-error');
     status.className = 'json-status invalid';
-    status.querySelector('.json-status-text').textContent = 'Invalid JSON';
-    if (errMsg) errMsg.textContent = '✕ ' + e.message;
+    const short = text.length > 34 ? text.slice(0, 32) + '…' : text;
+    status.querySelector('.json-status-text').textContent = line ? `Line ${line}: ${short}` : 'Invalid JSON';
+    if (errMsg) errMsg.textContent = line ? `Line ${line}: ${text}` : text;
   }
 }
 
@@ -90,10 +113,10 @@ function initJsonEditor(initBody) {
     saveEndpointState();
   });
 
-  document.getElementById('copyBodyBtn')?.addEventListener('click', () => {
+  document.getElementById('copyBodyBtn')?.addEventListener('click', e => {
     const val = ta.value.trim();
     if (!val) return;
-    copyToClipboard(val, 'Request body copied');
+    flashCopied(e.currentTarget, val);
   });
 
   document.getElementById('downloadBodyBtn')?.addEventListener('click', () => {

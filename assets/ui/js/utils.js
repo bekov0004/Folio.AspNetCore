@@ -115,7 +115,8 @@ function highlightCode(code, lang) {
   let last = 0;
   let m;
   while ((m = re.exec(code))) {
-    out += escapeHtml(code.slice(last, m.index));
+    out += _hlPlain(code.slice(last, m.index));
+    if (m.groups.string) { out += _hlString(m[0]); last = re.lastIndex; continue; }
     const cls = m.groups.comment  ? 'code-comment'
       : m.groups.string   ? 'code-string'
       : m.groups.variable ? 'code-variable'
@@ -128,8 +129,44 @@ function highlightCode(code, lang) {
     out += `<span class="${cls}">${escapeHtml(m[0])}</span>`;
     last = re.lastIndex;
   }
-  out += escapeHtml(code.slice(last));
+  out += _hlPlain(code.slice(last));
   return out;
+}
+
+/* Text between tokens: punctuation and brackets get the muted punctuation colour */
+function _hlPlain(text) {
+  return text.split(/([\\,;(){}\[\]=:.])/).map(p => !p ? '' :
+    /^[\\,;(){}\[\]=:.]$/.test(p) ? `<span class="sx-pn">${escapeHtml(p)}</span>` : escapeHtml(p)).join('');
+}
+
+/* Quoted strings are split into parts: a URL → scheme · host · path · ?key=value,
+   a header ("Name: value") → name · colon · value, anything else stays a string */
+function _hlString(tok) {
+  const span = (c, t) => `<span class="${c}">${escapeHtml(t)}</span>`;
+  const q = tok[0];
+  if (tok.length < 2 || !/^['"`]/.test(tok) || tok[tok.length - 1] !== q) return span('code-string', tok);
+  const inner = tok.slice(1, -1);
+  const u = inner.match(/^(https?:)(\/\/)([^\/?#]+)(\/[^?#]*)?(\?[^#]*)?(#.*)?$/);
+  const h = inner.match(/^([A-Za-z][\w-]*)(:\s*)([\s\S]*)$/);
+  let out = span('sx-pn', q);
+  if (u) {
+    out += span('sx-pn', u[1] + u[2]) + span('sx-host', u[3]);
+    if (u[4]) out += span('sx-path', u[4]);
+    if (u[5]) {
+      out += span('sx-pn', '?');
+      u[5].slice(1).split('&').forEach((kv, i) => {
+        if (i) out += span('sx-pn', '&');
+        const eq = kv.indexOf('=');
+        out += eq < 0 ? span('sx-qk', kv) : span('sx-qk', kv.slice(0, eq)) + span('sx-pn', '=') + span('sx-qv', kv.slice(eq + 1));
+      });
+    }
+    if (u[6]) out += span('sx-path', u[6]);
+  } else if (h) {
+    out += span('code-property', h[1]) + span('sx-pn', h[2]) + span('code-string', h[3]);
+  } else {
+    out += span('code-string', inner);
+  }
+  return out + span('sx-pn', q);
 }
 
 /**

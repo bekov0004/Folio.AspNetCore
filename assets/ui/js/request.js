@@ -24,10 +24,14 @@ const BODY_INPUT_CLS = 'tc-input';
 
 /* Remove the "required field not filled" highlight as soon as
    the user starts editing it */
-document.addEventListener('input', e => {
-  const el = e.target.closest?.('.tc-input-invalid');
-  if (el) el.classList.remove('tc-input-invalid');
-});
+['input', 'change'].forEach(t => document.addEventListener(t, e => {
+  const t0 = e.target;
+  if (!t0?.classList?.contains('tc-input-invalid') && !t0?.closest?.('.tc-input-invalid')) return;
+  const box = t0.closest('.tc-prop-input, .fz, .tc-select-wrap, .tc-number-wrap') || t0.parentElement;
+  const scope = box?.closest('.tc-prop-input') || box;
+  t0.classList.remove('tc-input-invalid');
+  if (scope) _clearInvalid(scope);
+}));
 
 function _isBinary(schema)     { return schema?.format === 'binary'; }
 function _isPrimArray(itemSch) {
@@ -96,10 +100,9 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
   const leaf = (ctrl) => `
     <div class="tc-prop-row" data-tc-name="${name}">
       <div class="tc-prop-meta">
-        <div class="tc-prop-name" data-tooltip="${name}">${name}</div>
+        <div class="tc-prop-name" data-tooltip="${name}">${name}${isRequired ? '<span class="tc-prop-req" data-tooltip="Required field">*</span>' : ''}</div>
         <div class="tc-prop-info">
-          <span class="tc-prop-type">${typeLabel}${schema.format ? ' ('+schema.format+')' : ''}</span>
-          ${isRequired ? '<span class="tc-prop-req" data-tooltip="Required field">*</span>' : ''}
+          <span class="tc-prop-type">${typeLabel}${schema.format ? ' ('+schema.format+')' : ''}${schema.nullable ? ' | null' : ''}</span>
         </div>
       </div>
       <div class="tc-prop-input">
@@ -110,8 +113,10 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
 
   /* ─ Enum ─ */
   if (schema.enum) {
-    const cur = initValue ?? schema.enum[0] ?? '';
-    return leaf(`<select data-tc-field="${name}" class="${BODY_INPUT_CLS}">${schema.enum.map(o => `<option value="${o}" ${String(o)===String(cur)?'selected':''}>${o}</option>`).join('')}</select>`);
+    const allowEmpty = schema.nullable || !isRequired;
+    const cur   = initValue === null && allowEmpty ? '' : (initValue ?? schema.enum[0] ?? '');
+    const empty = allowEmpty ? `<option value="" ${cur === '' ? 'selected' : ''}>${schema.nullable ? 'null' : '—'}</option>` : '';
+    return leaf(`<select data-tc-field="${name}" class="${BODY_INPUT_CLS}">${empty}${schema.enum.map(o => `<option value="${escapeHtml(o)}" ${String(o)===String(cur)?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`);
   }
 
   /* ─ Boolean ─ */
@@ -174,10 +179,9 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
       <div class="tc-card tc-card--arr-obj tc-collapsed" data-tc-name="${name}" data-item-schema='${JSON.stringify(schema.items).replace(/'/g,"&#39;")}' data-depth="${depth % 5}">
         <div class="tc-arr-hd" onclick="tcToggleArr(this)">
           <svg class="tc-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>
-          <div class="tc-prop-name">${name}</div>
+          <div class="tc-prop-name">${name}${isRequired ? '<span class="tc-prop-req">*</span>' : ''}</div>
           <div class="tc-prop-info">
             <span class="tc-prop-type">${typeLabel}</span>
-            ${isRequired ? '<span class="tc-prop-req">*</span>' : ''}
           </div>
           <span class="tc-arr-counter tc-obj-counter"></span>
         </div>
@@ -204,10 +208,9 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
       <div class="tc-card tc-card--object tc-collapsed" data-tc-name="${name}" data-depth="${depth % 5}">
         <button type="button" class="tc-obj-hd" onclick="tcToggleObj(this)">
           <svg class="tc-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>
-          <div class="tc-prop-name">${name}</div>
+          <div class="tc-prop-name">${name}${isRequired ? '<span class="tc-prop-req">*</span>' : ''}</div>
           <div class="tc-prop-info">
             <span class="tc-prop-type">${typeLabel}</span>
-            ${isRequired ? '<span class="tc-prop-req">*</span>' : ''}
           </div>
           <span class="tc-obj-counter"></span>
         </button>
@@ -322,7 +325,7 @@ function _tcVal(schema, name, containerEl) {
 
   /* Primitive array */
   if (type === 'array' && _isPrimArray(schema.items)) {
-    const card = containerEl.querySelector(`:scope > .tc-card--arr-prim[data-tc-name="${name}"]`);
+    const card = containerEl.querySelector(`:scope > [data-tc-name="${name}"]`);
     if (!card) return undefined;
     const it   = schema.items.type;
     const vals = Array.from(card.querySelectorAll('.tc-prim-arr-items > .tc-prim-item input, .tc-prim-arr-items > .tc-prim-item select'))
@@ -463,7 +466,8 @@ function initBodyToggle(resolved, initBody) {
 
   function applyView(view) {
     _bodyViewMode = view;
-    btns.forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    btns.forEach(b => { const on = b.dataset.view === view; b.classList.toggle('active', on); b.classList.toggle('is-on', on); });
+    document.getElementById('bodySection')?.classList.toggle('body-mode-cards', view === 'cards');
     if (view === 'cards') {
       syncJsonToBodyCards(resolved);
       jsonView.style.display  = 'none';
@@ -479,6 +483,8 @@ function initBodyToggle(resolved, initBody) {
   }
 
   btns.forEach(btn => btn.addEventListener('click', () => applyView(btn.dataset.view)));
+  document.getElementById('bodySection')?.classList.toggle('body-mode-cards', _bodyViewMode === 'cards');
+  document.getElementById('resetFieldsBtn')?.addEventListener('click', () => document.getElementById('resetBodyBtn')?.click());
 
   /* Event delegation — also works for dynamically added elements */
   cardsView.addEventListener('input',  e => markTcFieldTouched(e.target));
@@ -498,6 +504,7 @@ function initBodyToggle(resolved, initBody) {
  */
 function generateExampleFromSchema(schema, components, visited = new Set()) {
   if (!schema) return null;
+  if (schema.example !== undefined) return schema.example;
 
   if (schema.$ref) {
     const name = schema.$ref.replace('#/components/schemas/', '');
@@ -509,32 +516,68 @@ function generateExampleFromSchema(schema, components, visited = new Set()) {
     return generateExampleFromSchema(ref, components, next);
   }
 
-  if (schema.type === 'array') {
-    const item = generateExampleFromSchema(schema.items, components, visited);
-    return item !== null ? [item] : [];
+  if (schema.allOf) {
+    const { allOf, ...outer } = schema;
+    let out = {};
+    for (const part of [...allOf, outer]) {
+      const ex = generateExampleFromSchema(part, components, visited);
+      if (ex && typeof ex === 'object' && !Array.isArray(ex)) out = { ...out, ...ex };
+    }
+    return out;
   }
 
-  if (schema.type === 'object' || schema.properties) {
+  const variants = schema.oneOf || schema.anyOf;
+  if (variants?.length && !schema.properties) {
+    const ex   = generateExampleFromSchema(variants[0], components, visited);
+    const prop = schema.discriminator?.propertyName;
+    if (prop && ex && typeof ex === 'object') return { [prop]: _variantKey(schema, variants[0], 0), ...ex };
+    return ex;
+  }
+
+  const s = normalizeSchemaShape(schema);
+  if (s.default !== undefined && s.default !== null) return s.default;
+  if (s.enum?.length) return s.enum[0];
+
+  const type = s.type || (s.properties || s.additionalProperties ? 'object' : s.items ? 'array' : '');
+
+  if (type === 'array') {
+    const item = generateExampleFromSchema(s.items, components, visited);
+    return item !== null && item !== undefined ? [item] : [];
+  }
+
+  if (type === 'object') {
     const obj = {};
-    for (const prop in schema.properties) {
-      const val = generateExampleFromSchema(schema.properties[prop], components, visited);
-      obj[prop] = val !== null ? val : '';
+    for (const prop in s.properties || {}) {
+      const val = generateExampleFromSchema(s.properties[prop], components, visited);
+      obj[prop] = val === undefined ? null : val;
+    }
+    if (s.additionalProperties && typeof s.additionalProperties === 'object' && !s.properties) {
+      const val = generateExampleFromSchema(s.additionalProperties, components, visited);
+      obj.key = val === undefined ? null : val;
     }
     return obj;
   }
 
-  if (schema.type === 'string') {
-    if (schema.format === 'binary')    return null;
-    if (schema.enum?.length)           return schema.enum[0];
-    if ('example' in schema)           return schema.example;
-    if ('default' in schema)           return schema.default;
-    if (schema.format === 'date-time') return new Date().toISOString();
-    if (schema.format === 'date')      return new Date().toISOString().split('T')[0];
+  if (type === 'string') {
+    switch (s.format) {
+      case 'binary':    return null;
+      case 'date-time': return new Date().toISOString();
+      case 'date':      return new Date().toISOString().split('T')[0];
+      case 'time':      return '12:00:00';
+      case 'uuid':      return '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+      case 'email':     return 'user@example.com';
+      case 'uri':       return 'https://example.com';
+      case 'byte':      return 'ZXhhbXBsZQ==';
+    }
+    if (s.pattern && /\\d\{2\}:\\d\{2\}/.test(s.pattern)) return '00:00:00';   // TimeSpan
     return 'string';
   }
 
-  if (schema.type === 'boolean') return schema.default ?? false;
-  if (schema.type === 'integer' || schema.type === 'number') return schema.default ?? 0;
+  if (type === 'boolean') return false;
+  if (type === 'integer' || type === 'number') {
+    if (typeof s.minimum === 'number' && s.minimum > 0) return s.minimum;
+    return 0;
+  }
 
   return null;
 }
@@ -545,31 +588,47 @@ function generateExampleFromSchema(schema, components, visited = new Set()) {
  */
 function renderParamCard(param, value = '') {
   const id   = paramId(param.name, param.in);
-  const sch  = param.schema || {};
+  const sch  = resolveSchema(param.schema || {}, apiSpec?.components);
   const req  = param.required;
   const type = sch.type || 'string';
+  if ((value === '' || value == null) && sch.default != null) value = sch.default;
+  value = value == null ? '' : String(value);
 
   const inputCls = BODY_INPUT_CLS;
+  const itemSch  = type === 'array' ? (sch.items || {}) : null;
+  const typeLbl  = itemSch ? `${itemSch.type || 'string'}[]` : type;
 
   let control = '';
   if (sch.enum) {
-    control = `<select id="${id}" class="${inputCls}">${sch.enum.map(o => `<option value="${o}" ${o === value ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+    // Optional enums get an empty choice so nothing is sent until one is picked
+    const empty = req ? '' : `<option value="" ${value === '' ? 'selected' : ''}>—</option>`;
+    control = `<select id="${id}" class="${inputCls}">${empty}${sch.enum.map(o => `<option value="${escapeHtml(o)}" ${String(o) === value ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
   } else if (sch.type === 'boolean') {
-    const boolVal = String(value ?? 'false');
-    control = `<select id="${id}" class="${inputCls}"><option value="true" ${boolVal === 'true' ? 'selected' : ''}>true</option><option value="false" ${boolVal === 'false' ? 'selected' : ''}>false</option></select>`;
+    const empty = req ? '' : `<option value="" ${value === '' ? 'selected' : ''}>—</option>`;
+    control = `<select id="${id}" class="${inputCls}">${empty}<option value="true" ${value === 'true' ? 'selected' : ''}>true</option><option value="false" ${value === 'false' ? 'selected' : ''}>false</option></select>`;
   } else if (sch.format === 'binary') {
-    control = `<input type="file" id="${id}" multiple="${sch.type === 'array'}" class="tc-input" />`;
+    control = `<input type="file" id="${id}" class="tc-input" />`;
+  } else if (itemSch) {
+    // Arrays: comma-separated in the UI, sent as repeated keys (?ids=1&ids=2)
+    const hint = itemSch.enum ? itemSch.enum.join(', ') : `${itemSch.type || 'value'}, ${itemSch.type || 'value'}`;
+    control = `<input type="text" id="${id}" data-array="1" value="${escapeHtml(value)}" placeholder="${escapeHtml(hint)}" class="${inputCls}" />`;
+  } else if (type === 'integer' || type === 'number') {
+    control = `<input type="number" id="${id}" value="${escapeHtml(value)}" placeholder="${escapeHtml(type)}" class="${inputCls}" />`;
+  } else if (sch.format === 'date' || sch.format === 'time') {
+    control = `<input type="${sch.format}" id="${id}" value="${escapeHtml(value)}" class="${inputCls}" />`;
+  } else if (sch.format === 'date-time') {
+    control = `<input type="datetime-local" id="${id}" value="${escapeHtml(value.slice(0, 16))}" class="${inputCls}" />`;
   } else {
-    control = `<input type="text" id="${id}" value="${escapeHtml(value)}" placeholder="${escapeHtml(type)}" class="${inputCls}" />`;
+    const ph = sch.format === 'uuid' ? 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx' : (sch.format || type);
+    control = `<input type="text" id="${id}" value="${escapeHtml(value)}" placeholder="${escapeHtml(ph)}" class="${inputCls}" />`;
   }
 
   return `
-    <div class="tc-prop-row tc-prop-row--${param.in}" style="border-radius:10px;margin-bottom:4px;border:1px solid var(--border);">
+    <div class="tc-prop-row tc-prop-row--${param.in}">
       <div class="tc-prop-meta">
-        <div class="tc-prop-name" data-tooltip="${escapeHtml(param.name)}">${escapeHtml(param.name)}</div>
+        <div class="tc-prop-name" data-tooltip="${escapeHtml(param.name)}">${escapeHtml(param.name)}${req ? '<span class="tc-prop-req" data-tooltip="Required parameter">*</span>' : ''}</div>
         <div class="tc-prop-info">
-          <span class="tc-prop-type">${escapeHtml(type)}${sch.format ? ' ('+escapeHtml(sch.format)+')' : ''}</span>
-          ${req ? '<span class="tc-prop-req" data-tooltip="Required parameter">*</span>' : ''}
+          <span class="tc-prop-type">${escapeHtml(typeLbl)}${sch.format ? ' ('+escapeHtml(sch.format)+')' : ''}</span>
         </div>
       </div>
       <div class="tc-prop-input">
@@ -580,18 +639,183 @@ function renderParamCard(param, value = '') {
 }
 
 /**
- * Builds the HTML for one section (header divider + content)
+ * Builds the HTML for one section — a separate card with a 15/600 title.
+ * `badge` is kept for call-compatibility but no longer rendered (the new
+ * design has no counters). opts: { id, actions } — actions = HTML placed on
+ * the right side of the section header.
  */
-function epSection(title, badge, content) {
+function epSection(title, badge, content, opts = {}) {
   return `
-    <div class="ep-section">
+    <section class="ep-section"${opts.id ? ` id="${opts.id}"` : ''}>
       <div class="ep-section-hd">
         <span class="ep-section-title">${title}</span>
-        <span class="ep-section-line"></span>
-        ${badge ? `<span class="ep-section-badge">${badge}</span>` : ''}
+        ${opts.lead || ''}
+        <span class="ep-section-spacer"></span>
+        ${opts.actions || ''}
       </div>
       ${content}
+    </section>`;
+}
+
+/* "Show descriptions / Hide descriptions" pill — toggles .show-desc on its
+   own section only, so Parameters and Headers stay independent. */
+const _svg = d => `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON_RESET     = _svg('<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>');
+const ICON_PRETTIFY  = _svg('<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/>');
+const ICON_MINIFY    = _svg('<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>');
+const ICON_STRINGIFY = _svg('<path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2H4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h4"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2h-4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h4"/>');
+const ICON_DESC = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>`;
+function descToggleHtml() {
+  return `<button type="button" class="f-toggle ep-desc-toggle" aria-pressed="false">${ICON_DESC}<span class="ep-desc-off"><span class="ep-desc-verb">Show </span>descriptions</span><span class="ep-desc-on"><span class="ep-desc-verb">Hide </span>descriptions</span></button>`;
+}
+document.addEventListener('click', e => {
+  const btn = e.target.closest?.('.ep-desc-toggle');
+  if (!btn) return;
+  const sec = btn.closest('.ep-section');
+  const on  = !sec.classList.contains('show-desc');
+  sec.classList.toggle('show-desc', on);
+  btn.classList.toggle('is-on', on);
+  btn.setAttribute('aria-pressed', String(on));
+});
+
+/* Group pill colours (Path / Query / Cookie …) */
+const PARAM_GROUP_COLORS = { path: '#4da8ff', query: '#10d9a0', cookie: '#b57fff', header: '#ffb347' };
+function paramGroupPillHtml(loc) {
+  const label = loc.charAt(0).toUpperCase() + loc.slice(1);
+  return `<div class="f-group"><span class="f-group__pill" style="--c:${PARAM_GROUP_COLORS[loc] || 'var(--accent)'}">${escapeHtml(label)}</span></div>`;
+}
+
+/* ── Copy pill: copies text and turns into a green "Copied" for 1.8s ── */
+const ICON_CHECK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+function copyPillHtml(id, label = 'Copy') {
+  return `<button type="button" class="f-copy" id="${id}" data-label="${label}">${ICON_COPY}<span>${label}</span></button>`;
+}
+function downloadPillHtml(id, ext = 'json') {
+  return `<button type="button" class="f-copy" id="${id}" aria-label="Download .${ext}">${ICON_DOWNLOAD}<span>.${ext}</span></button>`;
+}
+
+/* File extension for a response content type */
+function _extForCt(ct = '') {
+  const t = ct.split(';')[0].trim().toLowerCase();
+  const map = { 'application/json': 'json', 'text/csv': 'csv', 'application/xml': 'xml', 'text/xml': 'xml', 'text/html': 'html',
+    'text/plain': 'txt', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'image/webp': 'webp',
+    'application/pdf': 'pdf', 'application/zip': 'zip', 'text/markdown': 'md', 'application/javascript': 'js', 'text/css': 'css' };
+  if (map[t]) return map[t];
+  if (/[+/]json$/.test(t)) return 'json';
+  if (/[+/]xml$/.test(t)) return 'xml';
+  return t.startsWith('text/') ? 'txt' : 'bin';
+}
+
+/* Binary = anything we should not decode as text */
+function _isBinaryCt(ct = '') {
+  const t = ct.split(';')[0].trim().toLowerCase();
+  if (!t || t.startsWith('text/') || /json|xml|javascript|x-www-form-urlencoded/.test(t)) return false;
+  return true;
+}
+
+function _fmtBytes(n) {
+  return n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+}
+function flashCopied(btn, text) {
+  const done = () => {
+    if (!btn) return;
+    btn.classList.add('is-ok');
+    btn.innerHTML = `${ICON_CHECK}<span>Copied</span>`;
+    clearTimeout(btn._copyT);
+    btn._copyT = setTimeout(() => {
+      btn.classList.remove('is-ok');
+      btn.innerHTML = `${ICON_COPY}<span>${btn.dataset.label || 'Copy'}</span>`;
+    }, 1800);
+  };
+  const fallback = () => {
+    const ta = Object.assign(document.createElement('textarea'), { value: text, style: 'position:fixed;opacity:0' });
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch {}
+    ta.remove(); done();
+  };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+  else fallback();
+}
+
+/* ── Popover menus (More ▾, status select): one open at a time ── */
+function _closeEpMenus(except) {
+  document.querySelectorAll('.ep-menu-wrap.open').forEach(w => {
+    if (w === except) return;
+    w.classList.remove('open');
+    w.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', 'false');
+  });
+}
+document.addEventListener('click', e => {
+  const trigger = e.target.closest?.('.ep-menu-trigger');
+  if (trigger) {
+    const wrap = trigger.closest('.ep-menu-wrap');
+    const open = !wrap.classList.contains('open');
+    _closeEpMenus(wrap);
+    wrap.classList.toggle('open', open);
+    trigger.setAttribute('aria-expanded', String(open));
+    return;
+  }
+  if (!e.target.closest?.('.ep-menu-wrap')) _closeEpMenus();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') _closeEpMenus(); });
+
+/* Code tabs: the first CODEGEN_VISIBLE languages are tabs, the rest live in "More ▾" */
+const CODEGEN_TAB_ORDER = ['curl', 'csharp', 'go', 'javascript', 'python', 'powershell'];
+const CODEGEN_VISIBLE   = 4;
+const ICON_CHEVRON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+
+function _codegenTabsHtml() {
+  const visible = CODEGEN_TAB_ORDER.slice(0, CODEGEN_VISIBLE);
+  const more    = CODEGEN_TAB_ORDER.slice(CODEGEN_VISIBLE);
+  const moreSel = more.includes(_codegenLang);
+  return `
+    <div class="f-seg codegen-tabs" role="tablist" aria-label="Code language">
+      ${visible.map(id => `<button type="button" class="f-seg__btn${id === _codegenLang ? ' is-on' : ''}" role="tab" aria-selected="${id === _codegenLang}" data-lang="${id}">${escapeHtml(CODEGEN_LANGS[id].label)}</button>`).join('')}
+      ${more.length ? `
+      <span class="ep-menu-wrap">
+        <button type="button" class="f-seg__btn ep-menu-trigger${moreSel ? ' is-on' : ''}" aria-haspopup="menu" aria-expanded="false">${moreSel ? escapeHtml(CODEGEN_LANGS[_codegenLang].label) : 'More'} ${ICON_CHEVRON}</button>
+        <div class="f-menu ep-menu" role="menu">
+          ${more.map(id => `<button type="button" class="f-menu__item${id === _codegenLang ? ' is-on' : ''}" role="menuitem" data-lang="${id}">${escapeHtml(CODEGEN_LANGS[id].label)}</button>`).join('')}
+        </div>
+      </span>` : ''}
     </div>`;
+}
+
+function _selectCodegenLang(id) {
+  if (!CODEGEN_LANGS[id]) return;
+  _codegenLang = id;
+  const tabs = document.querySelector('#codeSection .codegen-tabs');
+  if (tabs) tabs.outerHTML = _codegenTabsHtml();
+  _renderCodegen();
+}
+
+/* Long responses are folded to 360px with a "Show full response" pill */
+const LONG_RESPONSE_LINES = 30;
+function _foldableHtml(innerPre, lineCount) {
+  const long = lineCount > LONG_RESPONSE_LINES;
+  return `<div class="rsp-fold${long ? ' collapsed' : ''}">${innerPre}${long ? `
+    <div class="rsp-fade"></div>
+    <div class="rsp-more"><button type="button" class="f-copy rsp-more-btn"><span class="rsp-more-show">Show full response</span><span class="rsp-more-less">Show less</span> ${ICON_CHEVRON}</button></div>` : ''}</div>`;
+}
+document.addEventListener('click', e => {
+  const btn = e.target.closest?.('.rsp-more-btn');
+  if (!btn) return;
+  const fold = btn.closest('.rsp-fold');
+  const collapsed = fold.classList.toggle('collapsed');
+  fold.classList.toggle('open', !collapsed);
+});
+
+function _statusClass(code) {
+  const n = Number(code);
+  if (n >= 200 && n < 300) return '2xx';
+  if (n >= 300 && n < 400) return '3xx';
+  if (n >= 400 && n < 500) return '4xx';
+  if (n >= 500) return '5xx';
+  return code === 'default' ? '2xx' : 'err';
+}
+const HTTP_REASON = { 200:'OK',201:'Created',202:'Accepted',204:'No Content',301:'Moved Permanently',302:'Found',304:'Not Modified',400:'Bad Request',401:'Unauthorized',403:'Forbidden',404:'Not Found',405:'Method Not Allowed',409:'Conflict',410:'Gone',415:'Unsupported Media Type',422:'Unprocessable Entity',429:'Too Many Requests',500:'Internal Server Error',502:'Bad Gateway',503:'Service Unavailable',504:'Gateway Timeout' };
+function _statusLabel(code) {
+  return HTTP_REASON[code] ? `${code} ${HTTP_REASON[code]}` : String(code);
 }
 
 /**
@@ -624,22 +848,26 @@ function showEndpoint(path, method) {
     let groupsHtml = '';
     for (const loc of paramOrder) {
       if (!grouped[loc]) continue;
-      const cards = grouped[loc].map(par => renderParamCard(par, par.schema?.default ?? '')).join('');
+      const cards = grouped[loc].map(par => renderParamCard(par, '')).join('');
       groupsHtml += `
         <div class="param-location-group">
-          <div class="param-location-label param-location-label--${loc}">${loc}</div>
+          ${paramGroupPillHtml(loc)}
           <div class="param-cards-list">${cards}</div>
         </div>`;
     }
-    formContent += epSection('Parameters', String(paramCount), groupsHtml);
+    const anyDesc = (ep.parameters || []).some(p => paramOrder.includes(p.in) && p.description);
+    formContent += epSection('Parameters', '', groupsHtml, { id: 'paramsSection', actions: anyDesc ? descToggleHtml() : '' });
   }
 
   // ── Headers (global + endpoint-custom + OpenAPI in:header) ──
   formContent += buildEndpointHeadersHtml(ep);
 
   // ── Request body ──
+  let bodyActions = '', bodyIsCards = false;
   if (ep.requestBody) {
-    const jsonSchema = ep.requestBody.content?.['application/json']?.schema;
+    const pick       = _pickBodyContent(ep.requestBody);
+    const jsonSchema = pick?.kind === 'json' ? pick.schema : null;
+    const ctPill     = pick && pick.ct !== 'application/json' ? `<span class="body-ct">${escapeHtml(pick.ct)}</span>` : '';
     if (jsonSchema) {
       const resolved  = resolveSchema(jsonSchema, apiSpec.components);
       _currentBodySchema = resolved;
@@ -649,118 +877,116 @@ function showEndpoint(path, method) {
       const isCards   = _bodyViewMode === 'cards' && hasProps;
 
       const toggleHtml = hasProps ? `
-        <div class="body-view-toggle">
-          <button type="button" class="body-toggle-btn${!isCards ? ' active' : ''}" data-view="json">JSON</button>
-          <button type="button" class="body-toggle-btn${isCards  ? ' active' : ''}" data-view="cards">Fields</button>
+        <button type="button" class="f-toggle body-fields-reset" id="resetFieldsBtn">${ICON_RESET} Reset</button>
+        <div class="f-seg body-view-toggle" role="group" aria-label="Body view">
+          <button type="button" class="f-seg__btn body-toggle-btn${!isCards ? ' active is-on' : ''}" data-view="json">JSON</button>
+          <button type="button" class="f-seg__btn body-toggle-btn${isCards  ? ' active is-on' : ''}" data-view="cards">Fields</button>
         </div>` : '';
+      bodyActions = ctPill + toggleHtml;
+      bodyIsCards = isCards;
 
       const bodyHtml = `
         <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <button type="button" id="resetBodyBtn">Reset</button>
-            ${toggleHtml}
-          </div>
           <div id="bodyJsonView"${isCards ? ' style="display:none;"' : ''}>
             <div class="json-editor-wrap" id="jsonEditorWrap">
               <div class="json-toolbar">
-                <button type="button" class="json-toolbar-btn" id="prettifyBtn">Prettify</button>
-                <button type="button" class="json-toolbar-btn" id="minifyBtn">Minify</button>
-                <button type="button" class="json-toolbar-btn" id="stringifyBtn">Stringify</button>
+                <button type="button" class="f-seg__btn json-tool" id="resetBodyBtn">${ICON_RESET} Reset</button>
+                <span class="json-toolbar-sep"></span>
+                <div class="f-seg json-fmt" role="group" aria-label="Format">
+                  <button type="button" class="f-seg__btn json-tool" id="prettifyBtn">${ICON_PRETTIFY} Prettify</button>
+                  <button type="button" class="f-seg__btn json-tool" id="minifyBtn">${ICON_MINIFY} Minify</button>
+                  <button type="button" class="f-seg__btn json-tool" id="stringifyBtn">${ICON_STRINGIFY} Stringify</button>
+                </div>
                 <div class="json-status valid" id="jsonStatus">
                   <div class="json-status-dot"></div>
                   <span class="json-status-text">Valid JSON</span>
                 </div>
               </div>
-              <div class="json-hl-container">
+              <div class="json-hl-container f-code-host">
                 <pre class="json-hl-backdrop" id="jsonHlBackdrop" aria-hidden="true"></pre>
-                <textarea id="requestBody" class="mt-0 block w-full rounded-md border border-gray-300 bg-white py-2 px-3 font-mono shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" spellcheck="false">${initBody}</textarea>
-                ${jsonActionBtnsHtml('copyBodyBtn', 'downloadBodyBtn')}
+                <textarea id="requestBody" spellcheck="false" aria-label="Request body JSON">${escapeHtml(initBody)}</textarea>
+                <div class="f-code-actions">${copyPillHtml('copyBodyBtn')}${downloadPillHtml('downloadBodyBtn')}</div>
               </div>
               <div class="json-error-msg" id="jsonErrorMsg"></div>
             </div>
           </div>
           ${hasProps ? `<div id="bodyCardsView" class="param-cards-list"${!isCards ? ' style="display:none;"' : ''}>${buildBodyCardsHtml(resolved, initBody)}</div>` : ''}
         </div>`;
-      formContent += epSection('Request body', 'JSON', bodyHtml);
-    } else {
-      const mp = ep.requestBody.content?.['multipart/form-data']?.schema;
-      if (mp) {
-        const resolvedMp = resolveSchema(mp, apiSpec.components);
-        const mpReq      = resolvedMp.required || [];
-        let cards = '';
-        for (const [pn, pr] of Object.entries(resolvedMp.properties || {})) {
-          cards += renderTypeCard(pn, pr, mpReq.includes(pn), undefined);
-        }
-        formContent += epSection('Request body', 'multipart', `<div class="param-cards-list" id="mpCardsView">${cards}</div>`);
+      formContent += epSection('Request body', '', bodyHtml, { id: 'bodySection', actions: bodyActions });
+    } else if (pick?.kind === 'multipart' || pick?.kind === 'urlencoded') {
+      const resolvedMp = resolveSchema(pick.schema, apiSpec.components);
+      const mpReq      = resolvedMp.required || [];
+      let cards = '';
+      for (const [pn, pr] of Object.entries(resolvedMp.properties || {})) {
+        cards += renderTypeCard(pn, pr, mpReq.includes(pn), undefined);
       }
+      if (!cards) cards = `<p class="body-empty">This form has no described fields.</p>`;
+      formContent += epSection('Request body', '', `<div class="param-cards-list" id="mpCardsView">${cards}</div>`, { id: 'bodySection', actions: ctPill });
+    } else if (pick?.kind === 'text') {
+      const ex = pick.schema?.example ?? '';
+      formContent += epSection('Request body', '', `
+        <textarea id="requestTextBody" class="tc-input body-raw" rows="8" spellcheck="false" aria-label="Request body" placeholder="${escapeHtml(pick.ct)} content">${escapeHtml(String(ex))}</textarea>`,
+        { id: 'bodySection', actions: ctPill });
+    } else if (pick?.kind === 'binary') {
+      formContent += epSection('Request body', '', `
+        <input type="file" id="requestFileBody" class="tc-input" aria-label="File to send as the request body">
+        <p class="tc-prop-desc">The file is sent as the raw body.</p>`,
+        { id: 'bodySection', actions: ctPill });
     }
   }
 
-  // ── Response — all codes from the spec, switchable via tabs ──
-  const responseCodes = Object.keys(ep.responses || {});
-  let _exRaw = '';
-  const preferredCode = ['200', '201', 'default'].find(c => responseCodes.includes(c)) || responseCodes[0] || null;
+  // ── Code — its own card between the body and Response ──
+  if (SPECTRA_CONFIG.showCodeGenerator !== false) {
+    formContent += epSection('Code', '', `
+      <div id="codegenBlock" class="f-code codegen-box hidden">
+        <div class="f-code-actions">${copyPillHtml('copyCodegenBtn')}</div>
+        <pre class="code-pre" id="codegenPre"></pre>
+      </div>`, { id: 'codeSection', actions: _codegenTabsHtml() });
+  }
 
-  const codeTabsHtml = responseCodes.length > 1
-    ? `<div class="resp-code-tabs">${responseCodes.map(code =>
-        `<button type="button" class="resp-code-tab${code === preferredCode ? ' active' : ''}${(ep.responses[code].description || '').match(/error/i) || Number(code) >= 400 ? ' resp-code-tab--err' : ''}" data-code="${escapeHtml(code)}">${escapeHtml(code)}</button>`
-      ).join('')}</div>`
-    : '';
+  // ── Response — one status select pill; spec examples or the actual response ──
+  const responseCodes = Object.keys(ep.responses || {});
+  const preferredCode = ['200', '201', 'default'].find(c => responseCodes.includes(c)) || responseCodes[0] || null;
+  _respState = { actual: null, selected: preferredCode, codes: responseCodes };
 
   formContent += epSection('Response', '', `
-    <div id="responseBlock" class="hidden" style="position:relative;margin-bottom:14px;">
-      ${jsonActionBtnsHtml('copyResponseBtn', 'downloadResponseBtn')}
-      <div id="responseContent" class="response-block"></div>
+    <div class="resp-meta" id="respMeta">
+      <span class="resp-desc" id="respDesc"></span>
+      <span class="resp-ct" id="respCt"></span>
     </div>
-    <details id="responseHeadersBlock" class="hidden response-headers-block">
-      <summary class="response-headers-summary">Response headers <span id="responseHeadersCount" class="response-headers-count"></span></summary>
+    <div id="responseBlock" class="hidden">
+      <div id="responseContent" class="response-block f-code"></div>
+    </div>
+    <div id="responseHeadersBlock" class="hidden resp-headers">
+      <span id="responseHeadersCount" hidden></span>
       <div id="responseHeadersContent"></div>
-    </details>
-    ${SPECTRA_CONFIG.showCodeGenerator !== false ? `
-    <div id="codegenBlock" class="hidden" style="margin-bottom:14px;">
-      <div class="codegen-hd">
-        <div class="curl-label">
-          <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 17l6-6-6-6M12 19h8"/>
-          </svg>
-          Code
-        </div>
-        <div class="codegen-lang-picker">
-          <select id="codegenLangSelect" class="tc-input">
-            ${Object.entries(CODEGEN_LANGS).map(([id, lang]) =>
-              `<option value="${id}"${id === _codegenLang ? ' selected' : ''}>${escapeHtml(lang.label)}</option>`
-            ).join('')}
-          </select>
-        </div>
-      </div>
-      <div id="codegenContent" style="position:relative;margin-top:8px;">
-        ${jsonActionBtnsHtml('copyCodegenBtn')}
-        <pre class="code-block" id="codegenPre"></pre>
-      </div>
-    </div>` : ''}
-    ${codeTabsHtml}
-    <div id="responseExample"></div>`);
+    </div>
+    <div id="responseExample"></div>`, {
+      id: 'responseSection',
+      lead: `
+        <div class="f-seg resp-tabs hidden" id="respTabs" role="tablist" aria-label="Response view">
+          <button type="button" class="f-seg__btn is-on" data-resp-tab="body" role="tab" aria-selected="true">Body</button>
+          <button type="button" class="f-seg__btn" data-resp-tab="headers" role="tab" aria-selected="false">Headers</button>
+        </div>`,
+      actions: `
+        <span class="resp-dur hidden" id="respDur"></span>
+        <span class="ep-menu-wrap resp-status-wrap" id="respStatusWrap"></span>`
+    });
+
+  // Roles sit on the summary line: orange shield + one pill per role (N_Response)
+  const rolesHtml = requiredRoles?.length
+    ? `<span class="ep-roles" title="Requires one of these roles"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg><span class="sr-only">Requires role:</span>${requiredRoles.map((r, i) => `${i ? '<span class="sr-only">or</span>' : ''}<span class="f-role">${escapeHtml(r)}</span>`).join('')}</span>`
+    : '';
 
   content.innerHTML = `
     <div class="endpoint-card">
       <div class="endpoint-header">
-        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;${ep.summary ? 'margin-bottom:8px;' : ''}min-width:0;">
-          <span class="method-badge method-${method.toLowerCase()}" style="font-size:12px;padding:4px 10px;flex-shrink:0;">${method}</span>
-          <h2 style="flex:1;">${escapeHtml(path)}</h2>
-          ${requiredRoles?.length ? `
-          <span class="access-icon-wrap">
-            <span class="access-icon" tabindex="0" aria-label="Requires role: ${escapeHtml(requiredRoles.join(', '))}">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
-            </span>
-            <div class="access-popover">
-              <div class="access-popover__title">Requires role</div>
-              <div class="access-popover__roles">
-                ${requiredRoles.map(r => `<span class="role-chip">${escapeHtml(r)}</span>`).join('')}
-              </div>
-            </div>
-          </span>` : ''}
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;${ep.summary || ep.description || rolesHtml ? 'margin-bottom:8px;' : ''}min-width:0;">
+          <span class="method-badge method-${method.toLowerCase()}" style="font-size:12px;padding:4px 12px;flex-shrink:0;">${method}</span>
+          <h2 style="flex:1;"${ep.deprecated ? ' class="is-deprecated"' : ''}>${escapeHtml(path)}</h2>
+          ${ep.deprecated ? '<span class="ep-deprecated">Deprecated</span>' : ''}
         </div>
-        ${ep.summary     ? `<p style="font-size:13px;color:var(--text-muted);margin-bottom:${ep.description ? '4px' : '0'};">${escapeHtml(ep.summary)}</p>` : ''}
+        ${ep.summary || rolesHtml ? `<div class="ep-summary-row">${ep.summary ? `<p class="ep-summary">${escapeHtml(ep.summary)}</p>` : ''}${rolesHtml}</div>` : ''}
         ${ep.description ? `<div class="ep-description">${marked.parse(ep.description)}</div>` : ''}
       </div>
       <form id="tryApiForm" enctype="multipart/form-data">${formContent}</form>
@@ -769,12 +995,18 @@ function showEndpoint(path, method) {
   initJsonEditor(initBody);
   if (_currentBodySchema) initBodyToggle(_currentBodySchema, initBody);
   restoreEndpointState();
+  _adoptRestoredResponse();
   saveEndpointState();
   initTcControls(content);
   updateObjCounters(content);
 
   document.getElementById('requestBody')
     ?.addEventListener('input', () => { saveEndpointState(); _updateCodegenPreview(); });
+  // Multipart / form / text / file bodies: their fields live outside #requestBody
+  if (!document.getElementById('requestBody')) {
+    const bs = document.getElementById('bodySection');
+    ['input', 'change'].forEach(t => bs?.addEventListener(t, () => { saveEndpointState(); _updateCodegenPreview(); }));
+  }
   document.querySelectorAll('#content .tc-prop-row--path .tc-prop-input input, #content .tc-prop-row--path .tc-prop-input select, #content .tc-prop-row--query .tc-prop-input input, #content .tc-prop-row--query .tc-prop-input select')
     .forEach(el => el.addEventListener('input', () => { saveEndpointState(); _updateCodegenPreview(); }));
 
@@ -787,9 +1019,7 @@ function showEndpoint(path, method) {
     if (el) el.addEventListener('input', () => { saveEndpointState(); _updateCodegenPreview(); });
   }
 
-  /* Show a code preview immediately, before the request is ever sent —
-     reflects the current form state so it's useful right when the
-     endpoint opens, not just after hitting Execute. */
+  /* Show a code preview immediately, before the request is ever sent. */
   _updateCodegenPreview();
 
   /* Click a value in the response block — copy without quotes */
@@ -803,67 +1033,184 @@ function showEndpoint(path, method) {
     copyToClipboard(val, 'Value copied');
   });
 
-  /* Response example for the selected code — rebuilds #responseExample
-     and rebinds copy/download (elements are recreated each time) */
-  function _renderRespExample(code) {
-    const resp = code ? ep.responses?.[code] : null;
-    const exampleEl = document.getElementById('responseExample');
-    if (!exampleEl) return;
+  _renderResponseView();
 
-    if (!resp) {
-      exampleEl.innerHTML = `<p style="font-size:13px;color:var(--text-muted);">No responses defined in the spec</p>`;
+  document.getElementById('responseSection')?.addEventListener('click', e => {
+    const item = e.target.closest('[data-resp-code]');
+    if (item) {
+      _respState.selected = item.dataset.respCode;
+      _closeEpMenus();
+      _renderResponseView();
       return;
     }
+    const tab = e.target.closest('[data-resp-tab]');
+    if (tab) _setRespTab(tab.dataset.respTab);
+  });
 
-    const jc = resp.content?.['application/json'];
-    let ex = '';
-    if (jc?.example)     ex = safeJsonStringify(jc.example);
-    else if (jc?.schema) { const exa = generateExampleFromSchema(jc.schema, apiSpec.components); ex = exa ? safeJsonStringify(exa) : '{}'; }
-    else                 ex = 'No response example specified in the spec';
-    _exRaw = ex;
-    const isJson = ex !== 'No response example specified in the spec';
+  document.getElementById('codeSection')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-lang]');
+    if (b) { _closeEpMenus(); _selectCodegenLang(b.dataset.lang); }
+  });
 
-    exampleEl.innerHTML = `
-      ${resp.description ? `<p class="resp-code-desc">${escapeHtml(resp.description)}</p>` : ''}
-      <div style="position:relative;" class="code-block-wrap">
-        ${isJson ? jsonActionBtnsHtml('copyExampleBtn', 'downloadExampleBtn') : ''}
-        <pre class="code-block">${highlightJson(ex)}</pre>
-      </div>`;
+  document.getElementById('copyCodegenBtn')?.addEventListener('click', e => {
+    const pre = document.getElementById('codegenPre');
+    flashCopied(e.currentTarget, pre?.textContent || '');
+  });
+}
 
-    document.getElementById('copyExampleBtn')?.addEventListener('click', () => {
-      copyToClipboard(_exRaw, 'Example copied');
-    });
-    document.getElementById('downloadExampleBtn')?.addEventListener('click', () => {
-      const parts    = currentEndpointKey.split(' ');
-      const method   = parts[0];
-      const pathPart = (parts[1] || '').replace(/\//g, '-').replace(/[{}]/g, '').replace(/^-/, '');
-      const filename = `example-${method}-${code}-${pathPart}.json`;
-      const blob     = new Blob([_exRaw], { type: 'application/json' });
-      const url      = URL.createObjectURL(blob);
-      const a        = Object.assign(document.createElement('a'), { href: url, download: filename });
-      document.body.appendChild(a); a.click(); a.remove();
-      URL.revokeObjectURL(url);
-    });
+/* ════════════════════════════════════════
+   RESPONSE CARD
+   ════════════════════════════════════════ */
+
+/* { actual: null | { status, text, ms, ct, error, headers }, selected: 'actual' | code, codes } */
+let _respState = { actual: null, selected: null, codes: [] };
+
+function _specResponse(code) {
+  return code != null ? currentEndpointData?.responses?.[code] : null;
+}
+
+function _statusPillHtml(code, text, { actual = false } = {}) {
+  const cls = code === 'error' ? 'err' : _statusClass(code);
+  const label = code === 'error' ? 'Network error' : (text ? `${code} ${text}` : _statusLabel(code));
+  return { cls, label, actual };
+}
+
+function _renderStatusSelect() {
+  const wrap = document.getElementById('respStatusWrap');
+  if (!wrap) return;
+  const st = _respState;
+  const items = [];
+  if (st.actual) {
+    const a = st.actual;
+    items.push({ key: 'actual', ...(_statusPillHtml(a.error ? 'error' : a.status, a.text)), actual: true });
+  }
+  for (const c of st.codes) {
+    if (st.actual && !st.actual.error && String(st.actual.status) === c) continue; // same status: the actual one stands for it
+    items.push({ key: c, ..._statusPillHtml(c, _specResponse(c)?.description && HTTP_REASON[c] ? HTTP_REASON[c] : '') });
+  }
+  if (!items.length) { wrap.innerHTML = ''; return; }
+  const cur = items.find(i => i.key === st.selected) || items[0];
+  st.selected = cur.key;
+  wrap.innerHTML = `
+    <button type="button" class="f-status f-status--${cur.cls} ep-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Response status: ${escapeHtml(cur.label)}">${escapeHtml(cur.label)} ${ICON_CHEVRON}</button>
+    ${items.length > 1 ? `<div class="f-menu ep-menu ep-menu--right" role="menu">
+      ${items.map(i => `<button type="button" class="f-menu__item${i.key === cur.key ? ' is-on' : ''}" role="menuitem" data-resp-code="${escapeHtml(i.key)}">
+        <span class="resp-dot resp-dot--${i.cls}"></span><span>${escapeHtml(i.label)}</span>${i.actual ? '<span class="resp-actual-tag">actual</span>' : ''}
+      </button>`).join('')}
+    </div>` : ''}`;
+}
+
+function _setRespTab(tab) {
+  document.querySelectorAll('#respTabs [data-resp-tab]').forEach(b => {
+    const on = b.dataset.respTab === tab;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  const showHeaders = tab === 'headers';
+  document.getElementById('responseBlock')?.classList.toggle('hidden', showHeaders);
+  document.getElementById('responseHeadersBlock')?.classList.toggle('hidden', !showHeaders);
+  // Caption/note follow the tab (design: N_Response)
+  const a = _respState?.selected === 'actual' ? _respState.actual : null;
+  if (a) {
+    const descEl = document.getElementById('respDesc'), ctEl = document.getElementById('respCt');
+    const ct = a.ct ? a.ct.split(';')[0] : '';
+    if (showHeaders) { descEl.textContent = 'Headers returned by the server.'; ctEl.textContent = 'Actual response'; }
+    else {
+      const spec = !a.error ? _specResponse(String(a.status)) : null;
+      descEl.textContent = a.error ? 'The request did not reach the server.' : (spec?.description || a.text || '');
+      ctEl.textContent = 'Actual response' + (ct && !a.error ? ' · ' + ct : '');
+    }
+  }
+}
+
+function _renderResponseView() {
+  const st = _respState;
+  _renderStatusSelect();
+  const descEl = document.getElementById('respDesc');
+  const ctEl   = document.getElementById('respCt');
+  const durEl  = document.getElementById('respDur');
+  const tabs   = document.getElementById('respTabs');
+  const rb     = document.getElementById('responseBlock');
+  const hb     = document.getElementById('responseHeadersBlock');
+  const exEl   = document.getElementById('responseExample');
+  if (!descEl || !exEl) return;
+
+  if (st.selected === 'actual' && st.actual) {
+    const a = st.actual;
+    const spec = !a.error ? _specResponse(String(a.status)) : null;
+    descEl.textContent = spec?.description || '';
+    ctEl.textContent   = 'Actual response' + (a.ct ? ' · ' + a.ct.split(';')[0] : '');
+    document.getElementById('responseContent')?.setAttribute('data-st', a.error ? 'err' : _statusClass(String(a.status)));
+    durEl.textContent  = `${a.ms} ms`;
+    durEl.classList.remove('hidden');
+    tabs.classList.toggle('hidden', !(a.headers && a.headers.length));
+    exEl.classList.add('hidden');
+    _setRespTab('body');
+    return;
   }
 
-  _renderRespExample(preferredCode);
+  // Spec example for the selected code
+  rb?.classList.add('hidden');
+  hb?.classList.add('hidden');
+  tabs.classList.add('hidden');
+  durEl.classList.add('hidden');
+  exEl.classList.remove('hidden');
 
-  document.querySelectorAll('.resp-code-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.resp-code-tab').forEach(t => t.classList.toggle('active', t === tab));
-      _renderRespExample(tab.dataset.code);
-    });
-  });
+  const code = st.selected;
+  const resp = _specResponse(code);
+  if (!resp) {
+    descEl.textContent = '';
+    ctEl.textContent = '';
+    exEl.innerHTML = `<p class="resp-empty">No responses defined in the spec</p>`;
+    return;
+  }
+  const ctKeys = Object.keys(resp.content || {});
+  const ctKey = ctKeys.includes('application/json') ? 'application/json' : (ctKeys[0] || '');
+  const jc = resp.content?.['application/json'] || (ctKey ? resp.content[ctKey] : null);
+  let ex = '';
+  if (jc?.example !== undefined) ex = typeof jc.example === 'string' ? jc.example : safeJsonStringify(jc.example);
+  else if (jc?.schema) { const exa = generateExampleFromSchema(jc.schema, apiSpec.components); ex = exa !== undefined && exa !== null ? safeJsonStringify(exa) : '{}'; }
+  descEl.textContent = resp.description || '';
+  ctEl.textContent   = 'Example from spec' + (ctKey ? ' · ' + ctKey : '');
 
-  document.getElementById('copyCodegenBtn')?.addEventListener('click', () => {
-    const pre = document.getElementById('codegenPre');
-    copyToClipboard(pre?.textContent || '', `${CODEGEN_LANGS[_codegenLang].label} copied`);
+  if (!ex) {
+    exEl.innerHTML = `<p class="resp-empty">No response body in the spec</p>`;
+    return;
+  }
+  const lines = ex.split('\n').length;
+  exEl.innerHTML = `
+    <div class="f-code resp-code">
+      <div class="f-code-actions">${copyPillHtml('copyExampleBtn')}${downloadPillHtml('downloadExampleBtn')}</div>
+      ${_foldableHtml(`<pre class="code-pre">${highlightJson(ex)}</pre>`, lines)}
+    </div>`;
+  document.getElementById('copyExampleBtn')?.addEventListener('click', e => flashCopied(e.currentTarget, ex));
+  document.getElementById('downloadExampleBtn')?.addEventListener('click', () => {
+    const parts    = currentEndpointKey.split(' ');
+    const pathPart = (parts[1] || '').replace(/\//g, '-').replace(/[{}]/g, '').replace(/^-/, '');
+    downloadJson(ex, `example-${parts[0]}-${code}-${pathPart}.json`);
   });
+}
 
-  document.getElementById('codegenLangSelect')?.addEventListener('change', e => {
-    _codegenLang = e.target.value;
-    _renderCodegen();
-  });
+/* After restoreEndpointState() put a saved response back into
+   #responseContent, read its metadata so the header (status, time, tabs)
+   matches it. */
+function _adoptRestoredResponse() {
+  const meta = document.querySelector('#responseContent .resp-meta-data');
+  if (!meta || document.getElementById('responseBlock')?.classList.contains('hidden')) return;
+  let headers = [];
+  try { headers = JSON.parse(meta.dataset.headers || '[]'); } catch {}
+  _respState.actual = {
+    status: Number(meta.dataset.status) || 0, text: meta.dataset.text || '', ms: meta.dataset.ms || '0',
+    ct: meta.dataset.ct || '', error: meta.dataset.error === '1', headers
+  };
+  _respState.selected = 'actual';
+  _renderResponseHeaders(headers);
+  bindResponseActions(document.querySelector('#responseContent pre')?.textContent || '', { ct: meta.dataset.ct || 'application/json' });
+  // A restored image preview is a data URL — rebuild the blob so Download still saves the image
+  const img = document.querySelector('#responseContent .resp-img');
+  if (img?.src.startsWith('data:')) {
+    fetch(img.src).then(r => r.blob()).then(blob => bindResponseActions('', { blob, ct: meta.dataset.ct })).catch(() => {});
+  }
 }
 
 /**
@@ -881,6 +1228,35 @@ function _renderCodegen() {
 /**
  * Builds the equivalent cURL command for the last executed request
  */
+/* Chooses which request-body content type to edit:
+   JSON (incl. *+json) → form (multipart when a file is involved, else urlencoded) → text/xml → raw binary */
+function _pickBodyContent(rb) {
+  const c = rb?.content || {};
+  const keys = Object.keys(c);
+  if (!keys.length) return null;
+  const json = keys.find(k => k === 'application/json') || keys.find(k => /[/+]json\b/i.test(k));
+  if (json) return { kind: 'json', ct: json, schema: c[json].schema || {} };
+  const mp = c['multipart/form-data'], ue = c['application/x-www-form-urlencoded'];
+  const hasFile = sch => /"format":"binary"/.test(JSON.stringify(resolveSchema(sch || {}, apiSpec?.components)));
+  if (mp && (!ue || hasFile(mp.schema))) return { kind: 'multipart', ct: 'multipart/form-data', schema: mp.schema || {} };
+  if (ue) return { kind: 'urlencoded', ct: 'application/x-www-form-urlencoded', schema: ue.schema || {} };
+  const text = keys.find(k => k.startsWith('text/') || /xml/i.test(k));
+  if (text) return { kind: 'text', ct: text, schema: c[text].schema || {} };
+  return { kind: 'binary', ct: keys[0], schema: c[keys[0]].schema || {} };
+}
+
+/* A non-JSON request body (text/plain, x-www-form-urlencoded, …) travels
+   through the same `json` slot of the snapshot as a RawBody. */
+class RawBody {
+  constructor(text, type, file = null) { this.text = text; this.type = type; this.file = file; }
+}
+function _bodyStr(json, pretty = false) {
+  return json instanceof RawBody ? json.text : JSON.stringify(json, null, pretty ? 2 : undefined);
+}
+function _bodyCt(json) {
+  return json instanceof RawBody ? json.type : 'application/json';
+}
+
 function _buildCurlCommand(method, url, headers, { json, multipart, form } = {}) {
   const escSingle = s => String(s).replace(/'/g, `'\\''`);
   const lines = [`curl -X ${method} '${escSingle(url)}'`];
@@ -895,7 +1271,9 @@ function _buildCurlCommand(method, url, headers, { json, multipart, form } = {})
       else lines.push(`  -F '${escSingle(k)}=${escSingle(v)}'`);
     }
   } else if (json !== null && json !== undefined) {
-    lines.push(`  -d '${escSingle(JSON.stringify(json))}'`);
+    lines.push(json instanceof RawBody && json.file
+      ? `  --data-binary '@${escSingle(json.file.name)}'`
+      : `  -d '${escSingle(_bodyStr(json))}'`);
   }
 
   return lines.join(' \\\n');
@@ -929,8 +1307,12 @@ function _buildJsFetch(method, url, headers, { json, multipart, form } = {}) {
   if (multipart && form) {
     lines.push(`  body: formData,`);
   } else if (json !== null && json !== undefined) {
-    const body = JSON.stringify(json, null, 2).split('\n').map((l, i) => i === 0 ? l : `  ${l}`).join('\n');
-    lines.push(`  body: JSON.stringify(${body}),`);
+    if (json instanceof RawBody) {
+      lines.push(`  body: ${JSON.stringify(json.text)},`);
+    } else {
+      const body = JSON.stringify(json, null, 2).split('\n').map((l, i) => i === 0 ? l : `  ${l}`).join('\n');
+      lines.push(`  body: JSON.stringify(${body}),`);
+    }
   }
   lines.push(`});`);
   lines.push(``);
@@ -973,7 +1355,7 @@ function _buildPythonRequests(method, url, headers, { json, multipart, form } = 
     }
     lines.push('');
   } else if (json !== null && json !== undefined) {
-    const body = JSON.stringify(json, null, 2).replace(/"""/g, '\\"\\"\\"');
+    const body = _bodyStr(json, true).replace(/"""/g, '\\"\\"\\"');
     lines.push(`payload = """${body}"""`);
     callArgs.push('data=payload');
     lines.push('');
@@ -1009,8 +1391,8 @@ function _buildCSharpHttpClient(method, url, headers, { json, multipart, form } 
     lines.push('');
     lines.push(`using var response = await client.${['Get', 'Delete'].includes(methodPascal) ? methodPascal : 'PostAsync'}(${csVerbatim(url)}${['Get', 'Delete'].includes(methodPascal) ? '' : ', content'});`);
   } else if (json !== null && json !== undefined) {
-    lines.push(`var json = ${csVerbatim(JSON.stringify(json, null, 2))};`);
-    lines.push(`using var content = new StringContent(json, Encoding.UTF8, "application/json");`);
+    lines.push(`var json = ${csVerbatim(_bodyStr(json, true))};`);
+    lines.push(`using var content = new StringContent(json, Encoding.UTF8, "${_bodyCt(json)}");`);
     lines.push('');
     lines.push(`using var response = await client.${methodPascal === 'Put' ? 'PutAsync' : methodPascal === 'Patch' ? 'PatchAsync' : 'PostAsync'}(${csVerbatim(url)}, content);`);
   } else {
@@ -1053,11 +1435,11 @@ function _buildPowerShell(method, url, headers, { json, multipart, form } = {}) 
     args.push('-Form $form');
   } else if (json !== null && json !== undefined) {
     lines.push(`$body = @'`);
-    lines.push(JSON.stringify(json, null, 2));
+    lines.push(_bodyStr(json, true));
     lines.push(`'@`);
     lines.push('');
     args.push('-Body $body');
-    args.push(`-ContentType 'application/json'`);
+    args.push(`-ContentType '${_bodyCt(json)}'`);
   }
 
   lines.push(`Invoke-RestMethod ${args.join(' ')}`);
@@ -1104,7 +1486,7 @@ function _buildGoNetHttp(method, url, headers, { json, multipart, form } = {}) {
     lines.push(`\tif err != nil {`, `\t\tpanic(err)`, `\t}`, ``);
     lines.push(`\treq.Header.Set("Content-Type", writer.FormDataContentType())`);
   } else if (json !== null && json !== undefined) {
-    lines.push(`\tbody := strings.NewReader(${goRaw(JSON.stringify(json, null, 2))})`, ``);
+    lines.push(`\tbody := strings.NewReader(${goRaw(_bodyStr(json, true))})`, ``);
     lines.push(`\treq, err := http.NewRequest(${goStr(method)}, url, body)`);
     lines.push(`\tif err != nil {`, `\t\tpanic(err)`, `\t}`, ``);
   } else {
@@ -1136,48 +1518,33 @@ function _buildGoNetHttp(method, url, headers, { json, multipart, form } = {}) {
 }
 
 /**
- * Maps an HTTP status code to a color family for the response block —
- * 2xx green, 3xx blue, 4xx amber, 5xx (and anything else) red.
- */
-function _statusFamily(status) {
-  if (status >= 200 && status < 300) return 'green';
-  if (status >= 300 && status < 400) return 'blue';
-  if (status >= 400 && status < 500) return 'amber';
-  return 'red';
-}
-
-/**
- * Builds the list of response headers
+ * Builds the list of response headers — neutral rows in the code-block
+ * style; each value can be copied on hover, plus "Copy all".
  */
 function _responseHeadersHtml(entries) {
   if (!entries.length) return '';
-  return entries
-    .map(([k, v]) => `<div class="response-header-row"><span class="response-header-key">${escapeHtml(k)}:</span><span class="response-header-val">${escapeHtml(v)}</span></div>`)
-    .join('');
+  return `
+    <div class="f-code resp-hdr-list">
+      <div class="f-code-actions">${copyPillHtml('copyAllHeadersBtn', 'Copy all')}</div>
+      ${entries.map(([k, v], i) => `
+        <div class="resp-hdr-row">
+          <span class="resp-hdr-key">${escapeHtml(k)}</span>
+          <span class="resp-hdr-val">${escapeHtml(v)}</span>
+          <button type="button" class="f-ico resp-hdr-copy" data-hdr-idx="${i}" aria-label="Copy ${escapeHtml(k)}" data-tooltip="Copy value">${ICON_COPY}</button>
+        </div>`).join('')}
+    </div>`;
 }
 
-/**
- * Fills the standalone "Response headers" <details> block, separate
- * from the (green/red) response body box so headers don't compete
- * with the body for attention — collapsed by default.
- */
 function _renderResponseHeaders(entries) {
-  const block   = document.getElementById('responseHeadersBlock');
   const content = document.getElementById('responseHeadersContent');
   const count   = document.getElementById('responseHeadersCount');
-  if (!block || !content || !count) return;
-
-  if (!entries.length) {
-    block.classList.add('hidden');
-    content.innerHTML = '';
-    count.textContent = '';
-    return;
-  }
-
-  content.innerHTML = _responseHeadersHtml(entries);
-  count.textContent = `(${entries.length})`;
-  block.classList.remove('hidden');
-  block.open = false;
+  if (!content) return;
+  content.innerHTML = _responseHeadersHtml(entries || []);
+  if (count) count.textContent = entries?.length ? `(${entries.length})` : '';
+  document.getElementById('copyAllHeadersBtn')?.addEventListener('click', e =>
+    flashCopied(e.currentTarget, entries.map(([k, v]) => `${k}: ${v}`).join('\n')));
+  content.querySelectorAll('.resp-hdr-copy').forEach(btn => btn.addEventListener('click', () =>
+    copyToClipboard(entries[Number(btn.dataset.hdrIdx)][1], 'Value copied')));
 }
 
 /**
@@ -1186,23 +1553,50 @@ function _renderResponseHeaders(entries) {
  * invalid element (for scroll/focus) and a message for the toast.
  */
 function _validateRequiredFields(ep, json) {
-  document.querySelectorAll('.tc-input-invalid').forEach(el => el.classList.remove('tc-input-invalid'));
+  _clearInvalid();
 
   for (const par of ep.parameters || []) {
     if (!par.required) continue;
     const el = document.getElementById(paramId(par.name, par.in));
     if (el && el.type !== 'file' && el.value === '') {
-      el.classList.add('tc-input-invalid');
+      _markInvalid(el, `Enter a value for ${par.name}`);
       return { el, message: `Fill in the required parameter "${par.name}"` };
     }
   }
 
-  if (_currentBodySchema?.required?.length && json && typeof json === 'object') {
-    const missing = _currentBodySchema.required.filter(name => {
+  // Form-shaped bodies (multipart / urlencoded): check the cards themselves
+  const mp = document.getElementById('mpCardsView');
+  let req = _currentBodySchema?.required || [];
+  if (mp) {
+    const pick = _pickBodyContent(ep.requestBody);
+    req = (pick?.schema && resolveSchema(pick.schema, apiSpec.components)?.required) || [];
+    for (const name of req) {
+      const el = mp.querySelector(`:scope > * [data-tc-field="${CSS.escape(name)}"], :scope [data-tc-field="${CSS.escape(name)}"]`);
+      if (!el) continue;
+      const empty = el.type === 'file' ? !el.files.length : el.value === '';
+      if (empty) {
+        _markInvalid(el, el.type === 'file' ? 'Choose a file' : `Enter a value for ${name}`);
+        return { el: el.closest('.fz') || el, message: `Fill in the required field "${name}"` };
+      }
+    }
+    return {};
+  }
+  if (!req.length) return {};
+
+  if (json && typeof json === 'object' && !Array.isArray(json)) {
+    const missing = req.filter(name => {
       const v = json[name];
       return v === undefined || v === null || v === '';
     });
     if (missing.length) {
+      // Fields mode visible: point at the first empty card; else at the JSON editor
+      const cards = document.getElementById('bodyCardsView');
+      const field = cards && cards.offsetParent !== null
+        ? cards.querySelector(`[data-tc-field="${CSS.escape(missing[0])}"]`) : null;
+      if (field) {
+        _markInvalid(field, `Enter a value for ${missing[0]}`);
+        return { el: field, message: `Fill in the required request body fields: ${missing.join(', ')}` };
+      }
       const ta = document.getElementById('requestBody');
       ta?.classList.add('tc-input-invalid');
       return { el: ta, message: `Fill in the required request body fields: ${missing.join(', ')}` };
@@ -1210,6 +1604,24 @@ function _validateRequiredFields(ep, json) {
   }
 
   return {};
+}
+
+/* Red outline + a short message under the control (design: N_RequestFields) */
+function _markInvalid(el, msg) {
+  const shown = el.closest('.fz') || el.closest('.tc-select-wrap, .tc-number-wrap, .tc-date-wrap, .tc-password-wrap') || el;
+  shown.classList.add('tc-input-invalid');
+  if (el !== shown) el.classList.add('tc-input-invalid');
+  const host = shown.parentElement;
+  if (host && !host.querySelector(':scope > .tc-field-err')) {
+    const d = document.createElement('div');
+    d.className = 'tc-field-err';
+    d.textContent = msg;
+    shown.after(d);
+  }
+}
+function _clearInvalid(scope = document) {
+  scope.querySelectorAll('.tc-input-invalid').forEach(el => el.classList.remove('tc-input-invalid'));
+  scope.querySelectorAll('.tc-field-err').forEach(el => el.remove());
 }
 
 /**
@@ -1225,10 +1637,12 @@ function _buildRequestSnapshot(ep) {
   const query      = {};
   const pathParams = {};
 
-  // Merge order: global custom → endpoint custom → OpenAPI header params.
-  // Auth/extra headers are now configured only via Global headers.
+  // Merge order: global → environment → endpoint custom → auth → OpenAPI header params.
   const headers = {
     ...resolveCustomHeaders(getGlobalHeadersConfig(), 'gh-'),
+    ...(typeof getCurrentEnvironmentHeaders === 'function'
+      ? Object.fromEntries(getCurrentEnvironmentHeaders().filter(h => h && h.name).map(h => [h.name, h.value ?? '']))
+      : {}),
     ...resolveCustomHeaders(getEndpointHeadersConfig(currentEndpointKey), 'eh-'),
   };
   applyAuthToRequest(ep, headers, query);
@@ -1241,7 +1655,12 @@ function _buildRequestSnapshot(ep) {
   for (const par of ep.parameters || []) {
     const el = document.getElementById(paramId(par.name, par.in));
     if (!el || el.type === 'file') continue;
-    const v = el.value;
+    let v = el.value;
+    if (el.type === 'datetime-local' && v) v = v.length === 16 ? v + ':00' : v;
+    if (el.dataset.array && par.in === 'query') {
+      query[par.name] = v.split(',').map(x => x.trim()).filter(Boolean);
+      continue;
+    }
     if (par.in === 'query')  query[par.name]   = v;
     if (par.in === 'header' && v !== '') headers[par.name] = v;  // overrides custom headers
     if (par.in === 'path')   pathParams[par.name] = v;
@@ -1249,11 +1668,11 @@ function _buildRequestSnapshot(ep) {
 
   // Body
   if (ep.requestBody) {
-    const ms = ep.requestBody.content?.['multipart/form-data']?.schema;
-    if (ms) {
+    const pick = _pickBodyContent(ep.requestBody);
+    const mpContainer = document.getElementById('mpCardsView');
+    if (pick?.kind === 'multipart') {
       multipart = true;
       form = new FormData();
-      const mpContainer = document.getElementById('mpCardsView');
       if (mpContainer) {
         /* Files — collect by data-tc-field */
         for (const fileEl of mpContainer.querySelectorAll('input[type="file"]')) {
@@ -1263,24 +1682,43 @@ function _buildRequestSnapshot(ep) {
           }
         }
         /* Remaining data — DOM traversal (binary is skipped) */
-        const resolvedMs = resolveSchema(ms, apiSpec.components);
-        const data = buildJsonFromDom(resolvedMs, mpContainer);
+        const data = buildJsonFromDom(resolveSchema(pick.schema, apiSpec.components), mpContainer);
         for (const [k, v] of Object.entries(data)) {
           form.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
         }
       }
+    } else if (pick?.kind === 'urlencoded') {
+      const usp = new URLSearchParams();
+      if (mpContainer) {
+        const data = buildJsonFromDom(resolveSchema(pick.schema, apiSpec.components), mpContainer);
+        for (const [k, v] of Object.entries(data)) {
+          if (Array.isArray(v)) v.forEach(x => usp.append(k, String(x)));
+          else usp.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+        }
+      }
+      json = new RawBody(usp.toString(), pick.ct);
+    } else if (pick?.kind === 'text') {
+      const ta = document.getElementById('requestTextBody');
+      if (ta && ta.value !== '') json = new RawBody(ta.value, pick.ct);
+    } else if (pick?.kind === 'binary') {
+      const file = document.getElementById('requestFileBody')?.files?.[0];
+      if (file) json = new RawBody(`<${file.name}>`, pick.ct, file);
     } else {
       const ta = document.getElementById('requestBody');
       if (ta?.value) {
         try { json = JSON.parse(ta.value); }
         catch { return { error: 'invalid-json' }; }
       }
+      if (json !== null && pick?.ct) headers['Content-Type'] = pick.ct;
     }
   }
 
   // Build URL
   const qp = new URLSearchParams();
-  for (const [k, v] of Object.entries(query)) { if (v !== '') qp.append(k, v); }
+  for (const [k, v] of Object.entries(query)) {
+    if (Array.isArray(v)) v.forEach(x => qp.append(k, x));
+    else if (v !== '') qp.append(k, v);
+  }
   let url = `${env.baseUrl}${currentEndpointKey.split(' ')[1]}`;
   for (const [k, v] of Object.entries(pathParams)) {
     url = url.replace(`{${k}}`, encodeURIComponent(v));
@@ -1291,7 +1729,7 @@ function _buildRequestSnapshot(ep) {
 
   return {
     method, url,
-    headers: json ? { ...headers, 'Content-Type': 'application/json' } : headers,
+    headers: json !== null && json !== undefined ? { ...headers, 'Content-Type': headers['Content-Type'] || _bodyCt(json) } : headers,
     json, multipart, form,
   };
 }
@@ -1347,12 +1785,6 @@ async function sendRequest() {
   _renderCodegen();
   document.getElementById('codegenBlock')?.classList.remove('hidden');
 
-  const rb = document.getElementById('responseBlock');
-  const rc = document.getElementById('responseContent');
-  document.getElementById('responseExample')?.classList.add('hidden');
-  document.getElementById('responseHeadersBlock')?.classList.add('hidden');
-  rb.classList.add('hidden');
-
   const t0 = performance.now();
 
   try {
@@ -1362,9 +1794,9 @@ async function sendRequest() {
       opts.body = form;
       // Headers for multipart are set automatically by the browser (including boundary)
       if (Object.keys(headers).length) opts.headers = headers;
-    } else if (json) {
-      opts.headers = { ...headers, 'Content-Type': 'application/json' };
-      opts.body = JSON.stringify(json);
+    } else if (json !== null && json !== undefined) {
+      opts.headers = { ...headers, 'Content-Type': headers['Content-Type'] || _bodyCt(json) };
+      opts.body = json instanceof RawBody && json.file ? json.file : _bodyStr(json);
     } else {
       opts.headers = headers;
     }
@@ -1372,41 +1804,31 @@ async function sendRequest() {
     const res    = await fetch(url, opts);
     const durMs  = Math.round(performance.now() - t0);
     const ct     = res.headers.get('content-type');
-    let body  = '';
-    if (ct?.includes('application/json')) { const j = await res.json(); body = safeJsonStringify(j); }
-    else body = await res.text();
-
-    const st     = `${res.status} ${res.statusText}`;
-    const family = _statusFamily(res.status);
     const resHeaders = [...res.headers.entries()];
+    const disp     = res.headers.get('content-disposition') || '';
+    const fileName = (disp.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i) || [])[1] || null;
+    const info     = { status: res.status, text: res.statusText || HTTP_REASON[res.status] || '', ms: durMs, ct: ct || '', error: false, headers: resHeaders, fileName };
+    const isJson   = /[/+]json\b/i.test(ct || '');
 
-    rc.innerHTML = `
-      <div class="response-status-row">
-        <span class="response-status bg-${family}-500 text-white">${st}</span>
-        <span class="response-duration">${durMs} ms</span>
-      </div>
-      <pre>${ct?.includes('application/json') ? highlightJson(body) : escapeHtml(body)}</pre>`;
-    rc.className = `response-block p-4 rounded-lg bg-${family}-900/30 border border-${family}-800 text-${family}-200`;
-    rb.classList.remove('hidden');
-    _renderResponseHeaders(resHeaders);
-    bindResponseActions(body);
-    saveEndpointState();
-    scrollToResponse(rb);
+    if (_isBinaryCt(ct || '') && res.status !== 204) {
+      // Images are previewed (as a data URL, so the preview survives a reload); other binaries get a summary
+      const blob    = await res.blob();
+      const summary = `Binary response · ${(ct || '').split(';')[0]} · ${_fmtBytes(blob.size)}`;
+      let html = `<div class="resp-bin">${escapeHtml(summary)}</div>`;
+      if ((ct || '').startsWith('image/') && blob.size <= 2 * 1048576) {
+        const dataUrl = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+        html = `<div class="resp-img-wrap"><img class="resp-img" src="${escapeHtml(dataUrl)}" alt="Response image"></div>${html}`;
+      }
+      _showActualResponse({ ...info, binary: true }, summary, html, blob);
+    } else {
+      let body = await res.text();
+      if (isJson && body) { try { body = safeJsonStringify(JSON.parse(body)); } catch { /* keep the raw text */ } }
+      _showActualResponse(info, body, isJson ? highlightJson(body) : escapeHtml(body));
+    }
 
   } catch (err) {
     const durMs = Math.round(performance.now() - t0);
-    rc.innerHTML = `
-      <div class="response-status-row">
-        <span class="response-status bg-red-500 text-white">Network error</span>
-        <span class="response-duration">${durMs} ms</span>
-      </div>
-      <pre>${escapeHtml(err.message)}</pre>`;
-    rc.className = 'response-block p-4 rounded-lg bg-red-900/30 border border-red-800 text-red-200';
-    rb.classList.remove('hidden');
-    _renderResponseHeaders([]);
-    bindResponseActions(err.message);
-    saveEndpointState();
-    scrollToResponse(rb);
+    _showActualResponse({ status: 0, text: '', ms: durMs, ct: '', error: true, headers: [] }, err.message, escapeHtml(err.message));
 
   } finally {
     btn.innerHTML = origHTML;
@@ -1414,13 +1836,36 @@ async function sendRequest() {
   }
 }
 
+/* Puts a received response (or a network error) into the Response card */
+function _showActualResponse(info, rawBody, bodyHtml, blob = null) {
+  const rb = document.getElementById('responseBlock');
+  const rc = document.getElementById('responseContent');
+  if (!rb || !rc) return;
+  const lines = String(rawBody).split('\n').length;
+  const metaAttrs = `data-status="${info.status}" data-text="${escapeHtml(info.text)}" data-ms="${info.ms}" data-ct="${escapeHtml(info.ct)}" data-error="${info.error ? 1 : 0}" data-headers="${escapeHtml(JSON.stringify(info.headers))}"`;
+  rc.className = 'response-block f-code';
+  rc.innerHTML = `
+    <span class="resp-meta-data" hidden ${metaAttrs}></span>
+    ${!info.binary && !info.error && rawBody === '' ? `<div class="resp-bin">Empty body</div>` : `
+    <div class="f-code-actions">${info.binary ? '' : copyPillHtml('copyResponseBtn')}${info.error ? '' : downloadPillHtml('downloadResponseBtn', _extForCt(info.ct))}</div>
+    ${info.binary ? bodyHtml : _foldableHtml(`<pre class="code-pre${info.error ? ' resp-error-text' : ''}">${bodyHtml}</pre>`, lines)}`}`;
+  rb.classList.remove('hidden');
+  _respState.actual = info;
+  _respState.selected = 'actual';
+  _renderResponseHeaders(info.headers);
+  _renderResponseView();
+  bindResponseActions(rawBody, { blob, ct: info.ct, fileName: info.fileName });
+  saveEndpointState();
+  scrollToResponse(document.getElementById('responseSection') || rb);
+}
+
 /* ── Wires the Copy / Download buttons to the received response ── */
-function bindResponseActions(rawBody) {
+function bindResponseActions(rawBody, { blob = null, ct = 'application/json', fileName = null } = {}) {
   const copyBtn = document.getElementById('copyResponseBtn');
   const dlBtn   = document.getElementById('downloadResponseBtn');
 
   if (copyBtn) {
-    copyBtn.onclick = () => copyToClipboard(rawBody, 'Response copied');
+    copyBtn.onclick = () => flashCopied(copyBtn, rawBody);
   }
 
   if (dlBtn) {
@@ -1428,9 +1873,9 @@ function bindResponseActions(rawBody) {
       const parts    = currentEndpointKey.split(' ');
       const method   = parts[0];
       const path     = (parts[1] || '').replace(/\//g, '-').replace(/[{}]/g, '').replace(/^-/, '');
-      const filename = `response-${method}-${path}.json`;
-      const blob     = new Blob([rawBody], { type: 'application/json' });
-      const url      = URL.createObjectURL(blob);
+      const filename = fileName || `response-${method}-${path}.${_extForCt(ct)}`;
+      const data     = blob || new Blob([rawBody], { type: (ct || 'application/json').split(';')[0] });
+      const url      = URL.createObjectURL(data);
       const a        = Object.assign(document.createElement('a'), { href: url, download: filename });
       document.body.appendChild(a);
       a.click();

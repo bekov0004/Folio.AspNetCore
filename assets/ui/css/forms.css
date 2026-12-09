@@ -109,8 +109,8 @@ input[type="file"].tc-input::file-selector-button:hover {
 /* :not(.tc-select-btn) — otherwise this rule (due to #content in the
    selector) outweighs .tc-select-btn below by specificity, making the
    custom select shorter than regular text inputs of the same height */
-#content button[type="button"]:not(.tc-select-btn):not(.resp-code-tab) { font-family: 'Lexend', sans-serif; font-size: 12px; font-weight: 600; color: var(--accent); background: none; border: none; cursor: pointer; padding: 2px 4px; }
-#content button[type="button"]:not(.tc-select-btn):not(.resp-code-tab):hover { text-decoration: underline; }
+#content button[type="button"]:not(.tc-select-btn):not(.resp-code-tab):not([class*="f-"]):not([class*="home-"]):not(.tc-number-btn):not([class*="fz-"]):not([class*="tc-arr-"]):not(.tc-prim-remove):not(.hdr-arr-item-del):not(.tc-date-btn):not(.tc-password-btn) { font-family: 'Lexend', sans-serif; font-size: 12px; font-weight: 600; color: var(--accent); background: none; border: none; cursor: pointer; padding: 2px 4px; }
+#content button[type="button"]:not(.tc-select-btn):not(.resp-code-tab):not([class*="f-"]):not([class*="home-"]):not(.tc-number-btn):not([class*="fz-"]):not([class*="tc-arr-"]):not(.tc-prim-remove):not(.hdr-arr-item-del):not(.tc-date-btn):not(.tc-password-btn):hover { text-decoration: underline; }
 
 
 /* ════════════════════════════════════════
@@ -374,7 +374,7 @@ span.flatpickr-weekday {
 .flatpickr-day.endRange,
 .flatpickr-day.selected:hover {
   background: var(--accent) !important;
-  color: #fff !important; border: none !important;
+  color: var(--on-accent) !important; border: none !important;
   box-shadow: none !important;
 }
 .flatpickr-day.today {
@@ -389,7 +389,7 @@ span.flatpickr-weekday {
   width: 4px; height: 4px; border-radius: 50%;
   background: var(--accent);
 }
-.flatpickr-day.today.selected::after { background: #fff; }
+.flatpickr-day.today.selected::after { background: var(--on-accent); }
 .flatpickr-day.prevMonthDay,
 .flatpickr-day.nextMonthDay {
   color: var(--text-muted) !important; opacity: 0.45 !important;
@@ -418,3 +418,63 @@ span.flatpickr-weekday {
 .numInputWrapper:hover { background: var(--bg-elevated) !important; }
 .numInputWrapper span { border-color: var(--border) !important; }
 
+
+/* ── NEW VERSION: stepper like N_Endpoint — 40px buttons with dividers, accent signs ── */
+.tc-number-side { border-left: none; }
+.tc-number-btn { width: 40px; color: var(--accent); font-size: 15px; border-left: 1px solid var(--border); }
+.tc-number-dec { border-right: none; }
+.tc-input:hover, .tc-number-wrap:hover { border-color: var(--border-strong); }
+.tc-input-invalid, .tc-select-wrap.tc-input-invalid { border-color: var(--danger) !important; box-shadow: 0 0 0 3px var(--danger-bg) !important; }
+.dark select.tc-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a4a4ae' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); }
+
+/* Stepper per design (D · Степпер числа): two 40px buttons, vertical dividers, accent − / + */
+.tc-number-side { border-left: 1px solid var(--border); }
+.tc-number-btn { width: 40px; color: var(--accent); font-size: 15px; font-weight: 500; }
+.tc-number-dec { border-right: 1px solid var(--border); }
+
+/* ════════ File picker (design D · .fz) ════════ */
+.fz { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+.fz-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0; pointer-events: none; overflow: hidden; }
+.fz-list { display: flex; flex-direction: column; gap: 8px; }
+.fz-list:empty { display: none; }
+.fz-card {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg-surface);
+}
+.fz-thumb {
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent-glow); color: var(--accent);
+}
+.fz-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fz-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.fz-name { font-size: 13px; font-weight: 500; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fz-info { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); letter-spacing: .02em; }
+#content .fz-replace {
+  flex-shrink: 0; height: 26px; padding: 0 12px; border-radius: 999px; border: 0;
+  background: var(--accent-glow); color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+#content .fz-replace:hover { filter: brightness(.95); }
+#content .fz-x {
+  flex-shrink: 0; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer;
+}
+#content .fz-x:hover { color: #ff5e7a; border-color: rgba(255,94,122,.4); }
+.fz-drop {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 8px 12px; border-radius: 10px; cursor: pointer;
+  border: 1px dashed var(--border-strong); color: var(--text-muted); font-size: 12.5px;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.fz-drop b { color: var(--accent); font-weight: 600; }
+.fz-drop:hover, .fz-drop.over, .fz-drop:focus-visible { border-color: var(--accent); background: var(--accent-glow); color: var(--text-secondary); outline: none; }
+.fz-drop span { font-weight: 400; }
+
+/* Inline required-field message (N_RequestFields) */
+.tc-field-err { margin-top: 6px; font-size: 11.5px; line-height: 1.35; color: var(--danger); }
+.tc-select-wrap.tc-input-invalid .tc-select-btn, .tc-number-wrap.tc-input-invalid, .fz.tc-input-invalid .fz-drop { border-color: var(--danger) !important; }
+.fz.tc-input-invalid { box-shadow: none !important; }
+.tc-number-wrap .tc-input-invalid, .tc-select-wrap .tc-input-invalid:not(.tc-select-wrap) { box-shadow: none !important; }
+.tc-date-btn, .tc-password-btn { width: 40px; color: var(--accent); }

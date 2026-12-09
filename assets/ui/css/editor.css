@@ -50,8 +50,8 @@
 #responseContent .json-str:hover,
 #responseContent .json-num:hover,
 #responseContent .json-bool:hover {
-  background: rgba(91, 127, 255, 0.15);
-  outline: 1px solid rgba(91, 127, 255, 0.35);
+  background: rgba(var(--accent-rgb), 0.15);
+  outline: 1px solid rgba(var(--accent-rgb), 0.35);
 }
 #responseContent .json-str:hover::after,
 #responseContent .json-num:hover::after,
@@ -176,6 +176,55 @@ textarea#requestBody:focus {
   box-shadow: 0 0 0 3px var(--accent-glow) !important;
 }
 textarea#requestBody::selection {
-  background: rgba(91,127,255,0.35) !important;
+  background: rgba(var(--accent-rgb),0.35) !important;
   color: transparent !important;
+}
+
+/* ════════════════════════════════════════
+   NEW VERSION — JSON editor (N_RequestJson)
+   Toolbar: Reset | Prettify/Minify/Stringify capsule | Valid pill.
+   Editor: line-number gutter, error line highlighted.
+   ════════════════════════════════════════ */
+:root { --ta-gutter: 44px; }
+.json-toolbar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; background: var(--bg-elevated);
+  border: 1px solid var(--border); border-bottom: none; border-radius: 8px 8px 0 0;
+}
+.json-toolbar-sep { width: 1px; height: 18px; background: var(--border); }
+.json-fmt { background: var(--bg-surface); }
+.json-tool svg { flex-shrink: 0; }
+.json-status {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-ui); font-size: 12px; font-weight: 600; letter-spacing: 0;
+  padding: 4px 11px; border-radius: 999px; background: none; border: none;
+}
+.json-status.valid   { color: #10d9a0; background: rgba(16,217,160,0.12); }
+.json-status.invalid { color: #ff5e7a; background: rgba(255,94,122,0.12); }
+.json-status.valid .json-status-text, .json-status.invalid .json-status-text { color: inherit; }
+.json-status-text { display: inline !important; }
+
+.json-hl-container { position: relative; background: var(--bg-elevated); border-radius: 0 0 8px 8px; }
+.json-hl-container:hover .f-code-actions, .json-hl-container:focus-within .f-code-actions { opacity: 1; pointer-events: auto; }
+textarea#requestBody, .json-hl-backdrop { padding-left: calc(var(--ta-pad-h) + var(--ta-gutter)) !important; }
+textarea#requestBody { border-radius: 0 0 8px 8px !important; border: 1px solid var(--border) !important; }
+.json-hl-backdrop { color: var(--sx-pn); white-space: normal; }
+.hl-ln { position: relative; white-space: pre-wrap; word-break: break-all; min-height: calc(var(--ta-size) * var(--ta-lh)); }
+.hl-ln::before {
+  content: attr(data-n); position: absolute; left: calc(-1 * var(--ta-gutter)); width: calc(var(--ta-gutter) - 14px);
+  text-align: right; color: var(--text-muted); opacity: .6; font-size: 12px;
+}
+.hl-ln.err { background: rgba(255,94,122,0.12); box-shadow: inset 2px 0 0 #ff5e7a; margin-left: calc(-1 * var(--ta-gutter) - var(--ta-pad-h) + 1px); padding-left: calc(var(--ta-gutter) + var(--ta-pad-h) - 1px); margin-right: calc(-1 * var(--ta-pad-h)); padding-right: var(--ta-pad-h); }
+.hl-ln.err::before { left: 0; color: #ff5e7a; opacity: 1; }
+.json-editor-wrap.has-error textarea#requestBody { border-color: #ff5e7a !important; box-shadow: 0 0 0 3px rgba(255,94,122,0.12) !important; }
+.json-error-msg { font-family: var(--font-mono); font-size: 11px; color: #ff5e7a; padding: 5px 10px; }
+
+/* Fields-mode Reset pill only in Fields mode */
+.body-fields-reset { display: none; }
+.body-mode-cards .body-fields-reset { display: inline-flex; }
+.body-view-toggle { display: inline-flex !important; border: none !important; }
+/* N_MobileJson: valid state collapses to a round dot so the format row stays on one line */
+@media (max-width: 600px) {
+  .json-status.valid { padding: 0; width: 22px; height: 22px; justify-content: center; }
+  .json-status.valid .json-status-text { display: none !important; }
 }

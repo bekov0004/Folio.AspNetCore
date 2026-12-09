@@ -128,7 +128,7 @@ function initTcSelect(el) {
 function wrapTcDate(el, fp) {
   if (el.closest('.tc-date-wrap')) return;
 
-  const isTime = el.type === 'time';
+  const isTime = el.type === 'time' || !!fp?.config?.noCalendar;
   const wrap   = document.createElement('div');
   wrap.className = 'tc-date-wrap';
 
@@ -274,10 +274,94 @@ function initTcPassword(el) {
   wrap.appendChild(btn);
 }
 
+
+/* ── File picker (design D: preview card + dashed drop zone) ──
+   The native <input type=file> stays inside, hidden, so every reader
+   (send, codegen, snapshot) keeps working through input.files. */
+const _FZ_ICON_IMG  = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>';
+const _FZ_ICON_FILE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+const _FZ_ICON_UP   = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>';
+const _FZ_X = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+
+function _fzSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return Math.round(n / 1024) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function _fzKind(f) {
+  const ext = (f.name.split('.').pop() || '').toUpperCase();
+  if (f.type === 'image/jpeg') return 'JPEG';
+  return ext && ext !== f.name.toUpperCase() ? ext : (f.type || 'FILE').split('/').pop().toUpperCase();
+}
+
+function initTcFile(el) {
+  if (el.closest('.fz')) return;
+  const multi = el.multiple;
+  const wrap = document.createElement('div');
+  wrap.className = 'fz';
+  const list = document.createElement('div');
+  list.className = 'fz-list';
+  const drop = document.createElement('label');
+  drop.className = 'fz-drop';
+  drop.innerHTML = `${_FZ_ICON_UP}<span>Drop ${multi ? 'files' : 'a file'} here or <b>choose</b></span>`;
+
+  el.classList.add('fz-native');
+  el.tabIndex = -1;
+  el.parentNode.insertBefore(wrap, el);
+  wrap.append(el, list, drop);
+
+  const urls = [];
+  const setFiles = files => {
+    const dt = new DataTransfer();
+    for (const f of files) dt.items.add(f);
+    el.files = dt.files;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const render = () => {
+    urls.splice(0).forEach(u => URL.revokeObjectURL(u));
+    const files = [...el.files];
+    list.innerHTML = '';
+    files.forEach((f, i) => {
+      const card = document.createElement('div');
+      card.className = 'fz-card';
+      let thumb = `<span class="fz-thumb">${f.type.startsWith('image/') ? _FZ_ICON_IMG : _FZ_ICON_FILE}</span>`;
+      if (f.type.startsWith('image/') && f.size < 8 * 1048576) {
+        const u = URL.createObjectURL(f); urls.push(u);
+        thumb = `<span class="fz-thumb has-img"><img src="${u}" alt=""></span>`;
+      }
+      card.innerHTML = `${thumb}<span class="fz-meta"><span class="fz-name"></span><span class="fz-info">${escapeHtml(_fzKind(f))} · ${_fzSize(f.size)}</span></span>`
+        + (multi ? '' : '<button type="button" class="fz-replace">Replace</button>')
+        + `<button type="button" class="fz-x" aria-label="Remove file">${_FZ_X}</button>`;
+      card.querySelector('.fz-name').textContent = f.name;
+      const im = card.querySelector('.fz-thumb img');
+      if (im) im.onerror = () => { const t = im.parentElement; t.classList.remove('has-img'); t.innerHTML = _FZ_ICON_IMG; };
+      card.querySelector('.fz-replace')?.addEventListener('click', () => el.click());
+      card.querySelector('.fz-x').addEventListener('click', () => setFiles(files.filter((_, j) => j !== i)));
+      list.appendChild(card);
+    });
+    wrap.classList.toggle('has-file', files.length > 0);
+  };
+
+  drop.addEventListener('click', e => { e.preventDefault(); el.click(); });
+  drop.tabIndex = 0;
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => {
+    e.preventDefault();
+    const got = [...(e.dataTransfer?.files || [])];
+    if (!got.length) return;
+    setFiles(multi ? [...el.files, ...got] : got.slice(0, 1));
+  });
+  el.addEventListener('change', render);
+  render();
+}
+
 /* ── Main function — call after any render ── */
 function initTcControls(container) {
   container.querySelectorAll('select.tc-input').forEach(el => initTcSelect(el));
   container.querySelectorAll('input[type="number"].tc-input').forEach(el => initTcNumber(el));
   container.querySelectorAll('input[type="password"].tc-input').forEach(el => initTcPassword(el));
+  container.querySelectorAll('input[type="file"]').forEach(el => initTcFile(el));
   initTcDatePickers(container);
 }
