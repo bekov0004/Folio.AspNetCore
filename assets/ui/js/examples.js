@@ -10,22 +10,40 @@ function _exKey() {
   return `api_request_bodies_${currentEndpointKey}`;
 }
 
+function _exWrite(list) { localStorage.setItem(_exKey(), JSON.stringify(list)); }
+
 function saveRequestBody(name, body) {
   if (!currentEndpointKey) return;
-  const list = JSON.parse(localStorage.getItem(_exKey()) || '[]');
-  list.push({ name, body, timestamp: new Date().toISOString() });
-  localStorage.setItem(_exKey(), JSON.stringify(list));
+  const list = loadRequestBodies();
+  const status = (typeof _respState !== 'undefined' && _respState?.actual?.status) || null;
+  list.push({ name, body, timestamp: new Date().toISOString(), ...(status ? { status } : {}) });
+  _exWrite(list);
 }
 
 function loadRequestBodies() {
   if (!currentEndpointKey) return [];
-  return JSON.parse(localStorage.getItem(_exKey()) || '[]');
+  try { return JSON.parse(localStorage.getItem(_exKey()) || '[]'); } catch { return []; }
 }
 
 function deleteExample(i) {
-  const list = JSON.parse(localStorage.getItem(_exKey()) || '[]');
+  const list = loadRequestBodies();
   list.splice(i, 1);
-  localStorage.setItem(_exKey(), JSON.stringify(list));
+  _exWrite(list);
+}
+
+let _exUndo = null;       // { item, index, timer }
+let _exRenaming = null;   // index being renamed
+
+function _exFmtDate(ts) {
+  const d = new Date(ts);
+  if (isNaN(d)) return '';
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
+
+function _exStatusTag(st) {
+  if (!st) return '';
+  const fam = String(st)[0];
+  return `<span class="ex-tag ex-tag--${fam}xx">${escapeHtml(String(st))}</span>`;
 }
 
 /* ── Modal rendering ── */
@@ -34,57 +52,118 @@ function renderExamplesModal() {
   const list  = document.getElementById('examplesList');
   const prev  = document.getElementById('examplePreview');
   const apply = document.getElementById('applyExampleBtn');
+  const badge = document.getElementById('exEpBadge');
+  if (badge) badge.textContent = currentEndpointKey || '';
+
+  _exRenderUndo();
 
   if (exs.length === 0) {
-    list.innerHTML  = '<p class="text-gray-500 dark:text-gray-400">No saved examples.</p>';
-    prev.innerHTML  = '<p class="text-gray-500 dark:text-gray-400">No data to display.</p>';
+    list.innerHTML = `<div class="ex-empty">
+      <div class="ex-empty-t">No saved examples yet</div>
+      <div class="ex-empty-s">Save a request body from the editor and it will appear here.</div>
+    </div>`;
+    prev.innerHTML  = '<p class="ex-none">Nothing selected.</p>';
     apply.disabled  = true;
     selectedExample = null;
     return;
   }
 
   list.innerHTML = exs.map((e, i) => `
-    <div class="example-item flex items-start justify-between p-3 rounded-lg cursor-pointer transition hover:bg-gray-100 dark:hover:bg-gray-700" data-index="${i}">
-      <div>
-        <div class="font-medium text-gray-800 dark:text-gray-200">${e.name}</div>
-        <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">${new Date(e.timestamp).toLocaleString()}</div>
+    <div class="ex-item example-item" data-index="${i}" role="button" tabindex="0" aria-label="${escapeHtml(e.name)}">
+      <div style="min-width:0;flex:1;">
+        ${_exRenaming === i
+          ? `<input class="ex-rn" aria-label="Example name" value="${escapeHtml(e.name)}">`
+          : `<div class="ex-nm"><span class="ex-nm-t">${escapeHtml(e.name)}</span>${_exStatusTag(e.status)}</div>`}
+        <div class="ex-dt">${_exFmtDate(e.timestamp)}</div>
       </div>
-      <button class="delete-example-btn p-1 text-red-500 hover:bg-red-500/10 rounded" data-tooltip="Delete" data-index="${i}">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-        </svg>
-      </button>
+      <span class="hdr-more ex-acts">
+        <button type="button" class="f-ico hdr-more-btn" aria-label="More actions" aria-haspopup="true">${typeof ICON_HDR_MORE !== 'undefined' ? ICON_HDR_MORE : '⋯'}</button>
+        <span class="hdr-more-menu gh-row-menu" role="menu">
+          <button type="button" class="gh-menu-item" role="menuitem" data-act="rename">Rename</button>
+          <button type="button" class="gh-menu-item" role="menuitem" data-act="duplicate">Duplicate</button>
+          <button type="button" class="gh-menu-item is-danger" role="menuitem" data-act="delete">Delete</button>
+        </span>
+      </span>
     </div>`).join('');
 
-  if (selectedExample === null) selectExample(0, exs[0]);
+  if (!selectedExample || !exs[selectedExample.index]) selectExample(0, exs[0]);
+  else selectExample(selectedExample.index, exs[selectedExample.index]);
 
   list.querySelectorAll('.example-item').forEach(el => {
-    el.addEventListener('click', ev => {
-      if (ev.target.closest('.delete-example-btn')) return;
-      const idx = parseInt(el.dataset.index);
+    const idx = parseInt(el.dataset.index);
+    const pick = ev => {
+      if (ev.target.closest('.ex-acts') || ev.target.closest('.ex-rn')) return;
       selectExample(idx, exs[idx]);
-    });
-  });
+    };
+    el.addEventListener('click', pick);
+    el.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === el) { ev.preventDefault(); pick(ev); } });
+    el.addEventListener('dblclick', ev => { if (!ev.target.closest('.ex-acts')) { _exRenaming = idx; renderExamplesModal(); } });
 
-  list.querySelectorAll('.delete-example-btn').forEach(btn => {
-    btn.addEventListener('click', ev => {
+    el.querySelectorAll('[data-act]').forEach(btn => btn.addEventListener('click', ev => {
       ev.stopPropagation();
-      const idx = parseInt(btn.dataset.index);
-      showConfirm('Delete this example?', () => {
-        deleteExample(idx);
-        selectedExample = null;
+      document.activeElement?.blur();
+      const act = btn.dataset.act;
+      const all = loadRequestBodies();
+      if (act === 'rename') { _exRenaming = idx; renderExamplesModal(); return; }
+      if (act === 'duplicate') {
+        const copy = { ...all[idx], name: all[idx].name + ' (copy)', timestamp: new Date().toISOString() };
+        all.splice(idx + 1, 0, copy);
+        _exWrite(all);
+        selectedExample = { index: idx + 1 };
         renderExamplesModal();
-        showToast('Example deleted', 'info');
-      }, 'Delete');
-    });
+        return;
+      }
+      if (act === 'delete') {
+        const [item] = all.splice(idx, 1);
+        _exWrite(all);
+        if (_exUndo?.timer) clearTimeout(_exUndo.timer);
+        _exUndo = { item, index: idx, timer: setTimeout(() => { _exUndo = null; _exRenderUndo(); }, 6000) };
+        selectedExample = all.length ? { index: Math.min(idx, all.length - 1) } : null;
+        renderExamplesModal();
+      }
+    }));
+
+    const rn = el.querySelector('.ex-rn');
+    if (rn) {
+      setTimeout(() => { rn.focus(); rn.select(); }, 0);
+      const commit = save => {
+        if (_exRenaming === null) return;
+        const v = rn.value.trim();
+        _exRenaming = null;
+        if (save && v) { const all = loadRequestBodies(); if (all[idx]) { all[idx].name = v; _exWrite(all); } }
+        renderExamplesModal();
+      };
+      rn.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') { ev.preventDefault(); commit(true); }
+        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); commit(false); }
+      });
+      rn.addEventListener('blur', () => commit(true));
+    }
   });
 
   apply.disabled = !selectedExample;
   apply.onclick  = () => {
     if (selectedExample) {
       applyRequestBody(selectedExample.body);
-      document.getElementById('examplesModal').classList.remove('active');
+      _closeExamplesModal();
+      showToast('Example applied', 'success');
     }
+  };
+}
+
+function _exRenderUndo() {
+  const box = document.getElementById('exUndo');
+  if (!box) return;
+  if (!_exUndo) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="ex-undo" role="status"><span>Example deleted</span><button type="button" id="exUndoBtn">Undo</button></div>`;
+  document.getElementById('exUndoBtn').onclick = () => {
+    const all = loadRequestBodies();
+    all.splice(Math.min(_exUndo.index, all.length), 0, _exUndo.item);
+    _exWrite(all);
+    clearTimeout(_exUndo.timer);
+    selectedExample = { index: _exUndo.index };
+    _exUndo = null;
+    renderExamplesModal();
   };
 }
 
@@ -97,27 +176,26 @@ function selectExample(i, e) {
   if (typeof e.body === 'object') {
     try { formatted = safeJsonStringify(e.body); } catch { formatted = JSON.stringify(e.body, null, 2); }
   } else {
+    // Stored as a string (as typed in the editor): pretty-print it when it is JSON
     formatted = String(e.body);
+    try { formatted = JSON.stringify(JSON.parse(formatted), null, 2); } catch { /* not JSON — show as is */ }
   }
 
-  prev.style.position = 'relative';
   prev.innerHTML = `
-    ${jsonActionBtnsHtml('copyExamplePreviewBtn', 'downloadExamplePreviewBtn')}
-    <pre>${highlightJson(formatted)}</pre>`;
+    <div class="f-code-actions">${copyPillHtml('copyExamplePreviewBtn', 'Copy')}${downloadPillHtml('downloadExamplePreviewBtn')}</div>
+    <pre class="code-pre">${highlightJson(formatted)}</pre>`;
   apply.disabled = false;
 
-  document.getElementById('copyExamplePreviewBtn').addEventListener('click', () => {
-    copyToClipboard(formatted, 'Example copied');
-  });
-  document.getElementById('downloadExamplePreviewBtn').addEventListener('click', () => {
-    downloadJson(formatted, 'example.json');
-  });
+  document.getElementById('copyExamplePreviewBtn').addEventListener('click', ev => flashCopied(ev.currentTarget, formatted));
+  document.getElementById('downloadExamplePreviewBtn').addEventListener('click', () => downloadJson(formatted, 'example.json'));
 
-  document.querySelectorAll('.example-item').forEach(el =>
-    el.classList.remove('bg-purple-100', 'dark:bg-purple-900/30')
-  );
-  document.querySelector(`.example-item[data-index="${i}"]`)
-    ?.classList.add('bg-purple-100', 'dark:bg-purple-900/30');
+  document.querySelectorAll('.example-item').forEach(el => el.classList.toggle('on', +el.dataset.index === i));
+}
+
+function _closeExamplesModal() {
+  selectedExample = null;
+  _exRenaming = null;
+  document.getElementById('examplesModal').classList.remove('active');
 }
 
 function applyRequestBody(body) {
@@ -166,10 +244,10 @@ function initExamplesListeners() {
       body = fd;
     }
 
-    showPrompt('Example name', 'Example 1', name => {
+    showPrompt('Save example', 'Example ' + (loadRequestBodies().length + 1), name => {
       saveRequestBody(name, body);
-      showToast('Example saved!', 'success');
-    });
+      showToast('Example saved', 'success');
+    }, { label: 'Name', placeholder: 'e.g. UK checkout' });
   });
 
   document.getElementById('showExamplesBtn').addEventListener('click', () => {
@@ -179,15 +257,9 @@ function initExamplesListeners() {
     document.getElementById('examplesModal').classList.add('active');
   });
 
-  document.getElementById('closeExamplesModal').addEventListener('click', () => {
-    selectedExample = null;
-    document.getElementById('examplesModal').classList.remove('active');
-  });
-
+  document.getElementById('closeExamplesModal').addEventListener('click', _closeExamplesModal);
+  document.getElementById('cancelExamplesBtn').addEventListener('click', _closeExamplesModal);
   document.getElementById('examplesModal').addEventListener('click', e => {
-    if (e.target === document.getElementById('examplesModal')) {
-      selectedExample = null;
-      document.getElementById('examplesModal').classList.remove('active');
-    }
+    if (e.target === document.getElementById('examplesModal')) _closeExamplesModal();
   });
 }
