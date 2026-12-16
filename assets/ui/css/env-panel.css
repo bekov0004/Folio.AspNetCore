@@ -12,29 +12,29 @@
      the page (even inside the sidebar) and causing noticeable
      lag/frame drops. Removed; to keep the panel from looking
      transparent without the blur, the background was made less transparent. */
-  background: rgba(13,17,32,0.96);
-  border: 1px solid rgba(91,127,255,0.25);
+  background: var(--dock-bg);
+  border: 1px solid rgba(var(--accent-rgb),0.25);
   border-radius: 16px; padding: 8px 12px;
   display: flex; align-items: center; gap: 7px;
   z-index: 50;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(91,127,255,0.1) inset;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
 }
-.dark .env-panel { background: rgba(5,8,16,0.97); }
+.dark .env-panel { background: var(--dock-bg); }
 :root:not(.dark) .env-panel {
   background: rgba(255,255,255,0.97);
-  border-color: rgba(79,110,247,0.25);
-  box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px rgba(79,110,247,0.08) inset;
+  border-color: rgba(var(--accent-rgb),0.25);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px rgba(var(--accent-rgb),0.08) inset;
 }
 
 .env-btn {
   width: 34px; height: 34px; border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(91,127,255,0.12);
+  background: rgba(var(--accent-rgb),0.12);
   color: var(--accent);
-  border: 1px solid rgba(91,127,255,0.2);
+  border: 1px solid rgba(var(--accent-rgb),0.2);
   cursor: pointer; transition: all 0.2s;
 }
-.env-btn:hover { background: rgba(91,127,255,0.25); border-color: rgba(91,127,255,0.5); }
+.env-btn:hover { background: rgba(var(--accent-rgb),0.25); border-color: rgba(var(--accent-rgb),0.5); }
 .env-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .env-btn--active { background: rgba(16,217,160,0.12); border-color: rgba(16,217,160,0.3); }
 .env-btn--active:hover { background: rgba(16,217,160,0.22); border-color: rgba(16,217,160,0.5); }
@@ -98,30 +98,30 @@
 #envSelectorPanel {
   position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%);
   width: 88%; max-width: 320px;
-  background: rgba(13,17,32,0.97);
-  border: 1px solid rgba(91,127,255,0.2);
+  background: var(--bg-surface);
+  border: 1px solid rgba(var(--accent-rgb),0.2);
   border-radius: 14px; padding: 8px; z-index: 60;
   box-shadow: 0 12px 32px rgba(0,0,0,0.4);
   opacity: 0; pointer-events: none; transition: opacity 0.2s, bottom 0.2s;
 }
 :root:not(.dark) #envSelectorPanel {
   background: rgba(255,255,255,0.97);
-  border-color: rgba(79,110,247,0.2);
+  border-color: rgba(var(--accent-rgb),0.2);
   box-shadow: 0 16px 40px rgba(0,0,0,0.12);
 }
-.dark #envSelectorPanel { background: rgba(5,8,16,0.98); }
+.dark #envSelectorPanel { background: var(--bg-surface); }
 #envSelectorPanel.active { opacity: 1; pointer-events: all; bottom: 86px; }
 
 /* Toggle button to expand the list */
 .env-list-toggle {
   display: flex; align-items: center; gap: 6px;
   width: 100%; background: none; border: none; cursor: pointer;
-  padding: 6px 2px 2px; color: rgba(91,127,255,0.4);
+  padding: 6px 2px 2px; color: rgba(var(--accent-rgb),0.4);
   transition: color 0.2s;
 }
-.env-list-toggle:hover { color: rgba(91,127,255,0.75); }
-:root:not(.dark) .env-list-toggle       { color: rgba(79,110,247,0.35); }
-:root:not(.dark) .env-list-toggle:hover { color: rgba(79,110,247,0.7); }
+.env-list-toggle:hover { color: rgba(var(--accent-rgb),0.75); }
+:root:not(.dark) .env-list-toggle       { color: rgba(var(--accent-rgb),0.35); }
+:root:not(.dark) .env-list-toggle:hover { color: rgba(var(--accent-rgb),0.7); }
 .env-list-toggle-line { flex: 1; height: 1px; background: currentColor; }
 .env-list-toggle svg  { flex-shrink: 0; transition: transform 0.22s; }
 .env-list-toggle.open svg { transform: rotate(180deg); }
@@ -132,7 +132,7 @@
   overflow: hidden;
   transition: max-height 0.25s ease;
   display: flex; flex-direction: column; gap: 2px;
-  scrollbar-width: thin; scrollbar-color: rgba(91,127,255,0.2) transparent;
+  scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb),0.2) transparent;
 }
 .env-panel-list.open { max-height: 180px; overflow-y: auto; }
 
@@ -140,12 +140,12 @@
 .env-import-servers-btn {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   width: 100%; margin-top: 6px; padding: 8px;
-  border: 1px dashed rgba(91,127,255,0.35); border-radius: 9px;
+  border: 1px dashed rgba(var(--accent-rgb),0.35); border-radius: 9px;
   background: none; color: var(--accent);
   font-family: 'Lexend', sans-serif; font-size: 12px; font-weight: 600;
   cursor: pointer; transition: all 0.15s;
 }
-.env-import-servers-btn:hover { background: rgba(91,127,255,0.1); border-color: var(--accent); }
+.env-import-servers-btn:hover { background: rgba(var(--accent-rgb),0.1); border-color: var(--accent); }
 
 .env-panel-item { padding: 6px 8px; border-radius: 8px; }
 
@@ -154,10 +154,10 @@
   padding: 8px 10px; border-radius: 10px;
   cursor: pointer; transition: background 0.15s;
 }
-.env-panel-item:hover    { background: rgba(91,127,255,0.1); }
-.env-panel-item.active   { background: rgba(91,127,255,0.13); }
-:root:not(.dark) .env-panel-item:hover  { background: rgba(79,110,247,0.08); }
-:root:not(.dark) .env-panel-item.active { background: rgba(79,110,247,0.1); }
+.env-panel-item:hover    { background: rgba(var(--accent-rgb),0.1); }
+.env-panel-item.active   { background: rgba(var(--accent-rgb),0.13); }
+:root:not(.dark) .env-panel-item:hover  { background: rgba(var(--accent-rgb),0.08); }
+:root:not(.dark) .env-panel-item.active { background: rgba(var(--accent-rgb),0.1); }
 
 .env-panel-dot {
   width: 7px; height: 7px; border-radius: 50%;
@@ -181,7 +181,7 @@
 
 .env-carousel-wrapper {
   flex: 1; overflow: hidden;
-  background: rgba(91,127,255,0.08); border: 1px solid rgba(91,127,255,0.15);
+  background: rgba(var(--accent-rgb),0.08); border: 1px solid rgba(var(--accent-rgb),0.15);
   border-radius: 8px; height: 38px;
   user-select: none; -webkit-user-select: none; touch-action: pan-y;
 }
@@ -197,11 +197,11 @@
 
 .env-selector-btn {
   width: 32px; height: 32px; border-radius: 8px;
-  background: rgba(91,127,255,0.12); border: 1px solid rgba(91,127,255,0.2);
+  background: rgba(var(--accent-rgb),0.12); border: 1px solid rgba(var(--accent-rgb),0.2);
   color: var(--accent); display: flex; align-items: center; justify-content: center;
   flex-shrink: 0; transition: all 0.2s; cursor: pointer;
 }
-.env-selector-btn:hover { background: rgba(91,127,255,0.25); }
+.env-selector-btn:hover { background: rgba(var(--accent-rgb),0.25); }
 .env-selector-btn svg   { width: 14px; height: 14px; }
 
 
@@ -344,17 +344,17 @@
     display: none;
     position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%);
     flex-wrap: nowrap; justify-content: center;
-    background: rgba(13,17,32,0.96);
-    border: 1px solid rgba(91,127,255,0.25);
+    background: var(--dock-bg);
+    border: 1px solid var(--dock-border);
     border-radius: 16px; padding: 8px 12px; gap: 7px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(91,127,255,0.1) inset;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
     z-index: 60;
   }
-  .dark #envPanelOverflow { background: rgba(5,8,16,0.97); }
+  .dark #envPanelOverflow { background: var(--dock-bg); }
   :root:not(.dark) #envPanelOverflow {
     background: rgba(255,255,255,0.97);
-    border-color: rgba(79,110,247,0.25);
-    box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px rgba(79,110,247,0.08) inset;
+    border-color: rgba(var(--accent-rgb),0.25);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px rgba(var(--accent-rgb),0.08) inset;
   }
   #envPanelOverflow.env-overflow-open { display: flex; }
   /* [style*="flex"] — only when JS has actually shown the block
@@ -362,4 +362,50 @@
      not be touched here, otherwise the Save/Examples/Share/Execute
      buttons would be visible in the popover even without an open endpoint. */
   #envPanelOverflow #endpointActions[style*="flex"] { display: contents !important; }
+}
+
+/* ════════════════════════════════════════
+   NEW VERSION — dock + environment switcher (N_Environments / N_Components)
+   ════════════════════════════════════════ */
+.env-panel, :root:not(.dark) .env-panel, .dark .env-panel {
+  background: var(--dock-bg); border: 1px solid var(--dock-border);
+  border-radius: 14px; padding: 7px 10px; gap: 6px;
+  box-shadow: var(--shadow-pop);
+}
+.env-btn { width: 34px; height: 34px; border-radius: 8px; background: rgba(var(--accent-rgb),0.12); border: 1px solid rgba(var(--accent-rgb),0.22); color: var(--accent); }
+.dark .env-btn { background: rgba(var(--accent-rgb),0.12); border-color: rgba(var(--accent-rgb),0.22); }
+.env-btn:hover { background: rgba(var(--accent-rgb),0.22); border-color: var(--accent); }
+.env-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-glow); border-color: var(--accent); }
+#mobileEnvBtn.is-open { background: var(--accent-glow); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+#executeRequestBtn { background: rgba(16,217,160,0.12); border-color: rgba(16,217,160,0.3); color: var(--ok); }
+#executeRequestBtn:hover { background: rgba(16,217,160,0.22); border-color: var(--ok); }
+
+#envSelectorPanel, :root:not(.dark) #envSelectorPanel, .dark #envSelectorPanel {
+  width: calc(100% - 32px); max-width: 420px; padding: 10px;
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: 14px; box-shadow: var(--shadow-pop);
+}
+.env-selector-row { gap: 8px; }
+.env-selector-btn { width: 36px; height: 36px; border-radius: 8px; background: var(--accent-glow); border: 1px solid rgba(var(--accent-rgb),0.25); color: var(--accent); }
+.env-selector-btn:hover { border-color: var(--accent); }
+.env-selector-btn svg { width: 16px; height: 16px; }
+.env-carousel-wrapper { height: 38px; border-radius: 8px; background: var(--accent-glow); border: 1px solid rgba(var(--accent-rgb),0.3); cursor: grab; }
+.env-carousel-wrapper:active { cursor: grabbing; }
+.env-item { font-family: var(--font-ui); font-size: 14px; font-weight: 600; color: var(--text-muted); }
+.env-item.active { color: var(--accent); font-weight: 600; }
+.env-list-toggle, :root:not(.dark) .env-list-toggle { color: var(--border-strong); padding: 8px 2px 2px; }
+.env-list-toggle svg { color: var(--accent); }
+.env-list-toggle:hover, :root:not(.dark) .env-list-toggle:hover { color: var(--accent); }
+.env-panel-list.open { max-height: 240px; margin-top: 6px; }
+.env-panel-item { padding: 9px 12px; border-radius: 9px; }
+.env-panel-item:hover, :root:not(.dark) .env-panel-item:hover { background: var(--bg-elevated); }
+.env-panel-item.active, :root:not(.dark) .env-panel-item.active { background: var(--accent-glow); }
+.env-panel-dot { background: var(--border-strong); }
+.env-panel-item.active .env-panel-dot { background: #10d9a0; box-shadow: 0 0 6px rgba(16,217,160,0.5); }
+.env-panel-item-name { color: var(--text-primary); }
+.env-import-servers-btn { border-color: var(--border-strong); border-radius: 999px; }
+@media (max-width: 600px) {
+  .env-selector-btn { width: 44px; height: 44px; }
+  .env-carousel-wrapper { height: 44px; }
+  .env-panel-item { min-height: 44px; }
 }

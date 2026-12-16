@@ -60,49 +60,77 @@ const _TYPE_COLOR = {
   boolean: '#b57fff', enum: '#ffb347', array: '#5cf2ff'
 };
 
+const HDR_TYPES = ['string', 'integer', 'number', 'boolean', 'enum', 'array'];
+
+/* Default-value control for a modal row: select for enum/boolean, input otherwise */
+function _hdrDefaultControl(h) {
+  const def = h.default || '';
+  if (h.type === 'enum') {
+    const opts = h.enumValues || [];
+    return `<select class="tc-input hdr-default" aria-label="Default value">
+      <option value=""${def === '' ? ' selected' : ''}>—</option>
+      ${opts.map(o => `<option value="${escapeHtml(o)}"${o === def ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+    </select>`;
+  }
+  if (h.type === 'boolean') {
+    return `<select class="tc-input hdr-default" aria-label="Default value">
+      <option value=""${def === '' ? ' selected' : ''}>—</option>
+      <option value="true"${def === 'true' ? ' selected' : ''}>true</option>
+      <option value="false"${def === 'false' ? ' selected' : ''}>false</option>
+    </select>`;
+  }
+  const ph = h.type === 'array' ? 'e.g. beta, dark-mode' : h.type === 'integer' || h.type === 'number' ? 'e.g. 10' : 'Default value';
+  return `<input type="text" class="f-inp hdr-default" placeholder="${ph}" value="${escapeHtml(def)}" autocomplete="off" spellcheck="false" aria-label="Default value">`;
+}
+
+/* Modal row: Name / Type / Default value + "⋯" (Duplicate, Delete) */
 function _hdrEditorRow(h = {}) {
-  const type  = h.type || 'string';
-  const color = _TYPE_COLOR[type] || 'var(--accent)';
-
-  const extraFields = _buildExtraFields(h);
-
+  const type = h.type || 'string';
+  const extraFields = _buildExtraFields({ ...h, type });
   return `
-    <div class="gh-row-card" style="border-left-color:${color};">
-      <div class="gh-row-top">
-        <div class="gh-row-dot" style="background:${color};box-shadow:0 0 6px ${color}55;"></div>
-        <input type="text" class="tc-input gh-name hdr-name" placeholder="X-Header-Name" value="${h.name || ''}"
-               autocomplete="off" spellcheck="false">
-        <select class="tc-input gh-type hdr-type">
-          ${['string','integer','number','boolean','enum','array'].map(t =>
-            `<option value="${t}"${type === t ? ' selected' : ''}>${t}</option>`
-          ).join('')}
+    <div class="gh-row-card gh-arow" data-type="${type}">
+      <div class="gh-g">
+        <input type="text" class="f-inp f-inp--mono gh-name hdr-name" placeholder="X-Header-Name" value="${escapeHtml(h.name || '')}"
+               autocomplete="off" spellcheck="false" aria-label="Header name">
+        <select class="tc-input gh-type hdr-type" aria-label="Header type">
+          ${HDR_TYPES.map(t => `<option value="${t}"${type === t ? ' selected' : ''}>${t}</option>`).join('')}
         </select>
-        <input type="text" class="tc-input gh-default hdr-default" placeholder="Default value" value="${h.default || ''}"
-               autocomplete="off" spellcheck="false">
-        <button type="button" class="gh-del-btn tooltip-below" data-tooltip="Delete">
-          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>
-          </svg>
-        </button>
+        <div class="gh-def-slot">${_hdrDefaultControl({ ...h, type })}</div>
+        <div class="gh-acts">
+          <span class="hdr-more">
+            <button type="button" class="f-ico hdr-more-btn" aria-label="More actions" aria-haspopup="true">${ICON_HDR_MORE}</button>
+            <span class="hdr-more-menu gh-row-menu" role="menu">
+              <button type="button" class="gh-menu-item" role="menuitem" data-act="duplicate">Duplicate</button>
+              <button type="button" class="gh-menu-item is-danger" role="menuitem" data-act="delete">Delete</button>
+            </span>
+          </span>
+        </div>
       </div>
+      <div class="gh-notes"></div>
       ${extraFields ? `<div class="gh-row-fields">${extraFields}</div>` : ''}
     </div>`;
 }
 
+/* Enum options as chips ("press Enter or comma to add"); array item type.
+   The hidden .hdr-enum-vals keeps the comma-separated value for reading. */
 function _buildExtraFields(h) {
   if (h.type === 'enum') {
+    const vals = h.enumValues || [];
     return `<div class="gh-field gh-enum-group">
-      <label class="gh-field-lbl">Options <span class="gh-field-hint">comma-separated</span></label>
-      <input type="text" class="tc-input hdr-enum-vals" placeholder="val1, val2, val3"
-             value="${(h.enumValues || []).join(', ')}" autocomplete="off" spellcheck="false">
+      <label class="gh-field-lbl">Options <span class="gh-field-hint">press Enter or comma to add</span></label>
+      <div class="gh-chips">
+        ${vals.map(v => `<span class="gh-chip" data-val="${escapeHtml(v)}">${escapeHtml(v)}<button type="button" class="gh-chip-x" aria-label="Remove ${escapeHtml(v)}">×</button></span>`).join('')}
+        <input type="text" class="gh-chipin" placeholder="Add option" autocomplete="off" spellcheck="false" aria-label="Add option">
+      </div>
+      <input type="hidden" class="hdr-enum-vals" value="${escapeHtml(vals.join(', '))}">
     </div>`;
   }
   if (h.type === 'array') {
     return `<div class="gh-field gh-arr-group">
       <label class="gh-field-lbl">Item type</label>
-      <select class="tc-input hdr-arr-item-type">
+      <select class="tc-input hdr-arr-item-type" style="max-width:200px;">
         ${['string','integer','number','boolean'].map(t =>
-          `<option value="${t}"${h.arrayItemType === t ? ' selected' : ''}>${t}</option>`
+          `<option value="${t}"${(h.arrayItemType || 'string') === t ? ' selected' : ''}>${t}</option>`
         ).join('')}
       </select>
     </div>`;
@@ -110,20 +138,65 @@ function _buildExtraFields(h) {
   return '';
 }
 
+/* Chips — delegated, so they work in the modal and in the inline editor */
+function _ghChipsSync(chips) {
+  const vals = [...chips.querySelectorAll('.gh-chip')].map(c => c.dataset.val);
+  const group = chips.closest('.gh-enum-group');
+  const hidden = group?.querySelector('.hdr-enum-vals');
+  if (hidden) hidden.value = vals.join(', ');
+  const row = chips.closest('.gh-arow');
+  if (row) {                         // modal row: rebuild the default select
+    const slot = row.querySelector('.gh-def-slot');
+    const cur  = slot.querySelector('.hdr-default')?.value || '';
+    slot.innerHTML = _hdrDefaultControl({ type: 'enum', enumValues: vals, default: vals.includes(cur) ? cur : '' });
+    initTcControls(slot);
+    _ghValidate();
+  }
+}
+function _ghChipAdd(input) {
+  const chips = input.closest('.gh-chips');
+  const parts = input.value.split(',').map(v => v.trim()).filter(Boolean);
+  const have  = new Set([...chips.querySelectorAll('.gh-chip')].map(c => c.dataset.val));
+  for (const v of parts) {
+    if (have.has(v)) continue;
+    have.add(v);
+    const chip = document.createElement('span');
+    chip.className = 'gh-chip';
+    chip.dataset.val = v;
+    chip.innerHTML = `${escapeHtml(v)}<button type="button" class="gh-chip-x" aria-label="Remove ${escapeHtml(v)}">×</button>`;
+    input.before(chip);
+  }
+  input.value = '';
+  _ghChipsSync(chips);
+}
+document.addEventListener('keydown', e => {
+  const input = e.target.closest?.('.gh-chipin');
+  if (!input) return;
+  if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); e.stopPropagation(); if (input.value.trim()) _ghChipAdd(input); }
+  else if (e.key === 'Backspace' && !input.value) {
+    const last = input.closest('.gh-chips').querySelector('.gh-chip:last-of-type');
+    if (last) { last.remove(); _ghChipsSync(input.closest('.gh-chips')); }
+  }
+}, true);
+document.addEventListener('focusout', e => {
+  const input = e.target.closest?.('.gh-chipin');
+  if (input && input.value.trim()) _ghChipAdd(input);
+});
+document.addEventListener('click', e => {
+  const x = e.target.closest?.('.gh-chip-x');
+  if (x) { const chips = x.closest('.gh-chips'); x.closest('.gh-chip').remove(); _ghChipsSync(chips); return; }
+  const box = e.target.closest?.('.gh-chips');
+  if (box && e.target === box) box.querySelector('.gh-chipin')?.focus();
+});
+
 function _wireEditorRow(row) {
   const typeEl = row.querySelector('.hdr-type');
 
   typeEl?.addEventListener('change', function () {
-    // Update the color
-    const color = _TYPE_COLOR[this.value] || 'var(--accent)';
-    row.style.borderLeftColor = color;
-    row.querySelector('.gh-row-dot').style.background = color;
-    row.querySelector('.gh-row-dot').style.boxShadow  = `0 0 6px ${color}55`;
-
-    // Rebuild extra fields (.gh-row-fields only exists when there's something to show)
+    const t = this.value;
+    row.dataset.type = t;
     row.querySelector('.gh-row-fields')?.remove();
-    const fakeH = { type: this.value, enumValues: [], arrayItemType: 'string' };
-    const extra = _buildExtraFields(fakeH);
+    const extra = _buildExtraFields({ type: t, enumValues: [], arrayItemType: 'string' });
     if (extra) {
       const fields = document.createElement('div');
       fields.className = 'gh-row-fields';
@@ -131,21 +204,114 @@ function _wireEditorRow(row) {
       row.appendChild(fields);
       initTcControls(fields);
     }
-
-    _updateGhEmpty();
+    const slot = row.querySelector('.gh-def-slot');
+    slot.innerHTML = _hdrDefaultControl({ type: t, enumValues: [], default: '' });
+    initTcControls(slot);
+    _ghValidate();
   });
 
-  row.querySelector('.gh-del-btn')?.addEventListener('click', () => {
-    row.remove();
-    _updateGhEmpty();
+  row.addEventListener('input', () => _ghValidate());
+  row.addEventListener('change', () => _ghValidate());
+  row.querySelector('.hdr-name')?.addEventListener('blur', () => { row.dataset.touched = '1'; _ghValidate(); });
+
+  row.querySelectorAll('.gh-menu-item').forEach(btn => btn.addEventListener('click', () => {
+    document.activeElement?.blur();
+    if (btn.dataset.act === 'duplicate') {
+      const h = _readEditorRowEl(row) || { type: row.dataset.type };
+      if (h.name) h.name = h.name + '-copy';
+      _ghAddRow(h, row);
+      return;
+    }
+    const name = row.querySelector('.hdr-name')?.value.trim();
+    if (!name) { row.remove(); _updateGhEmpty(); _ghValidate(); return; }
+    const confirm = document.createElement('div');
+    confirm.className = 'f-confirm-row';
+    confirm.innerHTML = `
+      <div class="f-confirm-row__text">
+        <div class="f-confirm-row__title">Delete “${escapeHtml(name)}”?</div>
+        <div class="f-confirm-row__sub">It is removed when you press Save.</div>
+      </div>
+      <button type="button" class="f-btn f-btn--ghost f-btn--sm" data-act="keep">Keep</button>
+      <button type="button" class="f-btn f-btn--danger f-btn--sm" data-act="delete">Delete</button>`;
+    confirm.style.marginBottom = '8px';
+    row.style.display = 'none';
+    row.after(confirm);
+    confirm.querySelector('[data-act="keep"]').onclick = () => { confirm.remove(); row.style.display = ''; };
+    confirm.querySelector('[data-act="delete"]').onclick = () => { confirm.remove(); row.remove(); _updateGhEmpty(); _ghValidate(); };
+    confirm.querySelector('[data-act="keep"]').focus();
+  }));
+}
+
+function _ghAddRow(h, after) {
+  const list = document.getElementById('ghRowsList');
+  if (!list) return;
+  const div = document.createElement('div');
+  div.innerHTML = _hdrEditorRow(h);
+  const row = div.firstElementChild;
+  if (after) after.after(row); else list.appendChild(row);
+  _wireEditorRow(row);
+  initTcControls(row);
+  _updateGhEmpty();
+  _ghValidate();
+  row.querySelector('.hdr-name')?.focus();
+}
+
+/* Validation: name required, no duplicates (case-insensitive), numeric
+   defaults for integer/number; endpoint rows that shadow a global header
+   get an info note. Disables Save while there are errors. */
+function _ghValidate() {
+  const list = document.getElementById('ghRowsList');
+  const save = document.getElementById('ghSaveBtn');
+  const hint = document.getElementById('ghModalHint');
+  if (!list) { if (save) save.disabled = false; return; }
+  const rows = [...list.querySelectorAll('.gh-arow')].filter(r => r.style.display !== 'none');
+  const names = rows.map(r => r.querySelector('.hdr-name').value.trim().toLowerCase());
+  const globalNames = _ghActiveTab === 'endpoint'
+    ? (_ghDraft.global || getGlobalHeadersConfig()).map(h => h.name.trim().toLowerCase()) : [];
+  let errors = 0;
+  rows.forEach((r, i) => {
+    const nameEl = r.querySelector('.hdr-name');
+    const defEl  = r.querySelector('.hdr-default');
+    const name = names[i];
+    const def  = defEl?.value?.trim() || '';
+    const notes = [];
+    let nameBad = false, defBad = false;
+    if (!name) {
+      if (r.dataset.touched || def) { nameBad = true; notes.push(['err', 'Name is required.']); }
+    } else if (names.filter(n => n === name).length > 1) {
+      nameBad = true; notes.push(['err', 'This name is already used in this list.']);
+    } else if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(nameEl.value.trim())) {
+      nameBad = true; notes.push(['err', 'Use letters, digits and - only.']);
+    } else if (globalNames.includes(name)) {
+      notes.push(['info', `Overrides the global header “${nameEl.value.trim()}” for this endpoint.`]);
+    }
+    const t = r.dataset.type;
+    if (def && (t === 'integer' || t === 'number') && isNaN(Number(def))) { defBad = true; notes.push(['err', 'Default must be a number.']); }
+    if (def && t === 'integer' && !isNaN(Number(def)) && !Number.isInteger(Number(def))) { defBad = true; notes.push(['err', 'Default must be a whole number.']); }
+    nameEl.classList.toggle('is-invalid', nameBad);
+    if (defEl?.classList.contains('f-inp')) defEl.classList.toggle('is-invalid', defBad);
+    if (nameBad || defBad) errors++;
+    r.querySelector('.gh-notes').innerHTML = notes.map(([c, t]) =>
+      `<div class="gh-note gh-note--${c}">${c === 'err' ? '!' : 'i'}<span>${escapeHtml(t)}</span></div>`).join('');
   });
+  if (save) save.disabled = errors > 0;
+  if (hint) {
+    hint.classList.toggle('is-err', errors > 0);
+    if (errors) hint.innerHTML = `${ICON_INFO}Fix ${errors} ${errors === 1 ? 'issue' : 'issues'} to save`;
+    else hint.innerHTML = `${ICON_INFO}${_GH_HINT[_ghActiveTab] || ''}`;
+  }
 }
 
 function _updateGhEmpty() {
   const list  = document.getElementById('ghRowsList');
   const empty = document.getElementById('ghEmptyState');
+  const cols  = document.getElementById('ghCols');
   if (!list || !empty) return;
-  empty.style.display = list.children.length === 0 ? '' : 'none';
+  const n = [...list.children].filter(r => r.style.display !== 'none').length;
+  empty.style.display = n === 0 ? '' : 'none';
+  if (cols) cols.style.display = n === 0 ? 'none' : '';
+  const top = document.querySelector('#ghModalBody .gh-body-top');
+  if (top) top.style.display = n === 0 ? 'none' : '';
 }
 
 function _readEditorRows(list) {
@@ -178,26 +344,25 @@ function _readEditorRowEl(row) {
 
 function _hdrInlineEditorRow(h = {}) {
   const type  = h.type || 'string';
-  const color = _TYPE_COLOR[type] || 'var(--accent)';
   const extraFields = _buildExtraFields(h);
 
   return `
-    <div class="gh-row-card hdr-inline-editor-card" style="border-left-color:${color};">
+    <div class="gh-row-card hdr-inline-editor-card">
       <div class="gh-row-top">
-        <div class="gh-row-dot" style="background:${color};box-shadow:0 0 6px ${color}55;"></div>
+        <span class="hdr-inline-dot" aria-hidden="true"></span>
         <input type="text" class="tc-input gh-name hdr-name" placeholder="X-Header-Name" value="${escapeHtml(h.name || '')}"
-               autocomplete="off" spellcheck="false">
-        <select class="tc-input gh-type hdr-type">
+               autocomplete="off" spellcheck="false" aria-label="Header name">
+        <select class="tc-input gh-type hdr-type" aria-label="Header type">
           ${['string','integer','number','boolean','enum','array'].map(t =>
             `<option value="${t}"${type === t ? ' selected' : ''}>${t}</option>`
           ).join('')}
         </select>
         <input type="text" class="tc-input gh-default hdr-default" placeholder="Default value" value="${escapeHtml(h.default || '')}"
-               autocomplete="off" spellcheck="false">
-        <button type="button" class="hdr-inline-confirm-btn tooltip-below" data-tooltip="Save">
+               autocomplete="off" spellcheck="false" aria-label="Default value">
+        <button type="button" class="f-ico hdr-inline-confirm-btn" data-tooltip="Save" aria-label="Save">
           <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M20 6L9 17l-5-5"/></svg>
         </button>
-        <button type="button" class="hdr-inline-cancel-btn tooltip-below" data-tooltip="Cancel">
+        <button type="button" class="f-ico hdr-inline-cancel-btn" data-tooltip="Cancel" aria-label="Cancel">
           <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
@@ -210,10 +375,6 @@ function _hdrInlineEditorRow(h = {}) {
 function _wireInlineEditorRow(row, { onConfirm, onCancel }) {
   const typeEl = row.querySelector('.hdr-type');
   typeEl?.addEventListener('change', function () {
-    const color = _TYPE_COLOR[this.value] || 'var(--accent)';
-    row.style.borderLeftColor = color;
-    const dot = row.querySelector('.gh-row-dot');
-    if (dot) { dot.style.background = color; dot.style.boxShadow = `0 0 6px ${color}55`; }
     row.querySelector('.gh-row-fields')?.remove();
     const fakeH = { type: this.value, enumValues: [], arrayItemType: 'string' };
     const extra = _buildExtraFields(fakeH);
@@ -236,18 +397,20 @@ function _wireInlineEditorRow(row, { onConfirm, onCancel }) {
   });
 }
 
-/* ── Expand/collapse the inline add form within a group ── */
+/* ── Open the inline add form (bottom of the section, dashed border).
+   groupKey: 'global' | 'endpoint' — picked in the "+ Add header" menu. ── */
 function hdrToggleInlineAdd(groupKey) {
-  const container = document.getElementById(`hdrInlineAdd-${groupKey}`);
+  const container = document.getElementById('hdrInlineAdd');
   if (!container) return;
-  if (container.children.length) {
+  if (container.children.length && container.dataset.group === groupKey) {
     container.innerHTML = '';
     container.style.display = 'none';
     return;
   }
-  container.innerHTML = _hdrInlineEditorRow({});
+  container.dataset.group = groupKey;
+  container.innerHTML = `<div class="hdr-inline-for">${groupKey === 'global' ? 'New global header' : 'New endpoint header'}</div>` + _hdrInlineEditorRow({});
   container.style.display = '';
-  const row = container.firstElementChild;
+  const row = container.querySelector('.hdr-inline-editor-card');
   _wireInlineEditorRow(row, {
     onConfirm: () => _hdrInlineAddConfirm(groupKey, row),
     onCancel:  () => { container.innerHTML = ''; container.style.display = 'none'; },
@@ -308,16 +471,35 @@ function _hdrInlineEditConfirm(groupKey, oldName, row) {
   showToast('Header updated', 'success');
 }
 
-/* ── Delete a header ── */
+/* ── Delete a header — confirmation happens inside the row (variant D) ── */
 function hdrDeleteField(btn) {
   const groupKey = btn.dataset.group;
   const name     = btn.dataset.name;
-  const isGlobal = groupKey === 'global';
-  const cfg = (isGlobal ? getGlobalHeadersConfig() : getEndpointHeadersConfig(currentEndpointKey))
-    .filter(x => x.name !== name);
-  if (isGlobal) _saveGlobalHeadersConfig(cfg); else _saveEndpointHeadersConfig(currentEndpointKey, cfg);
-  rerenderEndpointHeadersSection();
-  showToast('Header deleted', 'info');
+  const row      = btn.closest('.hdr-ep-row');
+  const doDelete = () => {
+    const isGlobal = groupKey === 'global';
+    const cfg = (isGlobal ? getGlobalHeadersConfig() : getEndpointHeadersConfig(currentEndpointKey))
+      .filter(x => x.name !== name);
+    if (isGlobal) _saveGlobalHeadersConfig(cfg); else _saveEndpointHeadersConfig(currentEndpointKey, cfg);
+    rerenderEndpointHeadersSection();
+    showToast('Header deleted', 'info');
+  };
+  if (!row) return doDelete();
+  const confirm = document.createElement('div');
+  confirm.className = 'f-confirm-row hdr-confirm-row';
+  confirm.setAttribute('role', 'alertdialog');
+  confirm.innerHTML = `
+    <div class="f-confirm-row__text">
+      <div class="f-confirm-row__title">Delete “${escapeHtml(name)}”?</div>
+      <div class="f-confirm-row__sub">This cannot be undone.</div>
+    </div>
+    <button type="button" class="f-btn f-btn--ghost f-btn--sm" data-act="keep">Keep</button>
+    <button type="button" class="f-btn f-btn--danger f-btn--sm" data-act="delete">Delete</button>`;
+  row.replaceWith(confirm);
+  confirm.querySelector('[data-act="keep"]').addEventListener('click', () => confirm.replaceWith(row));
+  confirm.querySelector('[data-act="delete"]').addEventListener('click', doDelete);
+  confirm.addEventListener('keydown', e => { if (e.key === 'Escape') confirm.replaceWith(row); });
+  confirm.querySelector('[data-act="keep"]').focus();
 }
 
 /* ════════════════════════════════════════
@@ -328,7 +510,7 @@ function hdrDeleteField(btn) {
 function _hdrArrItemRow(itemType, value = '') {
   const isNum = itemType === 'integer' || itemType === 'number';
   return `<div class="hdr-arr-item-row">
-    <input type="${isNum ? 'number' : 'text'}" class="tc-input hdr-arr-item-inp" value="${value}" placeholder="${itemType}" style="flex:1;min-width:0;">
+    <input type="${isNum ? 'number' : 'text'}" class="tc-input hdr-arr-item-inp" value="${escapeHtml(value)}" placeholder="${itemType}" style="flex:1;min-width:0;">
     <button type="button" class="hdr-arr-item-del" onclick="hdrArrItemRemove(this)">×</button>
   </div>`;
 }
@@ -369,11 +551,11 @@ function _renderHdrInput(h, inputId) {
   }
   if (h.type === 'enum') {
     return `<select id="${inputId}" class="tc-input">${
-      (h.enumValues || []).map(o => `<option value="${o}"${o === val ? ' selected' : ''}>${o}</option>`).join('')
+      (h.enumValues || []).map(o => `<option value="${escapeHtml(o)}"${o === val ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')
     }</select>`;
   }
   if (h.type === 'integer' || h.type === 'number') {
-    return `<input type="number" id="${inputId}" class="tc-input" value="${val}" placeholder="${h.type}">`;
+    return `<input type="number" id="${inputId}" class="tc-input" value="${escapeHtml(val)}" placeholder="${h.type}">`;
   }
   if (h.type === 'array') {
     const itemType = h.arrayItemType || 'string';
@@ -383,74 +565,109 @@ function _renderHdrInput(h, inputId) {
     return `<div class="hdr-arr-wrap" data-item-type="${itemType}" data-input-id="${inputId}">
       <div class="hdr-arr-items">${arrVals.map(v => _hdrArrItemRow(itemType, v)).join('')}</div>
       <button type="button" class="tc-arr-add" onclick="hdrArrAdd(this)" style="margin-top:4px;width:100%;">+ Add</button>
-      <input type="hidden" id="${inputId}" value="${val}">
+      <input type="hidden" id="${inputId}" value="${escapeHtml(val)}">
     </div>`;
   }
-  return `<input type="text" id="${inputId}" class="tc-input" value="${val}" placeholder="string">`;
+  return `<input type="text" id="${inputId}" class="tc-input" value="${escapeHtml(val)}" placeholder="string">`;
 }
 
-/* Row for a custom header (global/endpoint) in the endpoint panel.
-   The group (its color/label) now shows the source — a badge on
-   the row is no longer needed. */
+const ICON_HDR_RESET = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`;
+const ICON_HDR_MORE  = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>`;
+const ICON_HDR_EDIT  = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`;
+const ICON_HDR_TRASH = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>`;
+
+/* Reset icon — visible only while the value differs from the default
+   (the slot stays reserved so the row doesn't jump). */
+function _hdrResetBtnHtml(inputId, apiDefault) {
+  return `<button type="button" class="f-ico hdr-reset" data-input-id="${inputId}"${apiDefault !== undefined ? ` data-api-default="${escapeHtml(apiDefault)}"` : ''} onclick="hdrResetField(this)" data-tooltip="Reset to default" aria-label="Reset to default">${ICON_HDR_RESET}</button>`;
+}
+
+/* Row for a custom header (global/endpoint): input, Reset, and a "⋯" icon
+   with an icons-only mini menu (Edit definition / Delete). */
 function renderCustomHeaderRow(h, inputId, groupKey) {
-  const color = groupKey === 'global' ? '#10d9a0' : '#b57fff';
+  const n = escapeHtml(h.name);
   return `
-    <div class="tc-prop-row hdr-ep-row" data-hdr-group="${groupKey}" data-hdr-name="${escapeHtml(h.name)}"
-         style="border-radius:10px;margin-bottom:4px;border:1px solid var(--border);border-left:3px solid ${color};">
+    <div class="tc-prop-row hdr-ep-row" data-hdr-group="${groupKey}" data-hdr-name="${n}">
       <div class="tc-prop-meta">
-        <div class="tc-prop-name" data-tooltip="${escapeHtml(h.name)}">${escapeHtml(h.name)}</div>
+        <div class="tc-prop-name" data-tooltip="${n}">${n}</div>
         <div class="tc-prop-info"><span class="tc-prop-type">${escapeHtml(h.type)}</span></div>
       </div>
       <div class="tc-prop-input hdr-ep-input-wrap">
         ${_renderHdrInput(h, inputId)}
-        <button type="button" class="hdr-edit-btn tooltip-below" data-group="${groupKey}" data-name="${escapeHtml(h.name)}" onclick="hdrEditField(this)" data-tooltip="Edit">
-          <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-        </button>
-        <button type="button" class="hdr-reset-btn tooltip-below" data-input-id="${inputId}" onclick="hdrResetField(this)" data-tooltip="Reset to default">↺</button>
-        <button type="button" class="hdr-del-field-btn tooltip-below" data-group="${groupKey}" data-name="${escapeHtml(h.name)}" onclick="hdrDeleteField(this)" data-tooltip="Delete">
-          <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
-        </button>
+        ${_hdrResetBtnHtml(inputId)}
+        <span class="hdr-more">
+          <button type="button" class="f-ico hdr-more-btn" aria-label="More actions for ${n}" aria-haspopup="true">${ICON_HDR_MORE}</button>
+          <span class="hdr-more-menu" role="menu">
+            <button type="button" class="hdr-more-item" role="menuitem" data-group="${groupKey}" data-name="${n}" onclick="hdrEditField(this)" data-tooltip="Edit definition" aria-label="Edit definition">${ICON_HDR_EDIT}</button>
+            <button type="button" class="hdr-more-item is-danger" role="menuitem" data-group="${groupKey}" data-name="${n}" onclick="hdrDeleteField(this)" data-tooltip="Delete" aria-label="Delete">${ICON_HDR_TRASH}</button>
+          </span>
+        </span>
       </div>
     </div>`;
 }
 
-/* Row for an OpenAPI header param in the endpoint panel — defined by the
-   spec, so its definition can't be edited/deleted, only its value. */
+/* Row for an OpenAPI header param — defined by the spec, so its definition
+   can't be edited/deleted, only its value (Reset only, no "⋯"). */
 function renderApiHeaderRow(param) {
   const id   = paramId(param.name, 'header');
-  const sch  = param.schema || {};
+  const sch  = resolveSchema(param.schema || {}, apiSpec?.components);
   const type = sch.type || 'string';
   const def  = String(sch.default ?? '');
+  // Optional enum/boolean headers start empty — an empty header is not sent
+  const empty = param.required ? '' : `<option value=""${def === '' ? ' selected' : ''}>—</option>`;
 
   let ctrl = '';
   if (sch.enum) {
-    ctrl = `<select id="${id}" class="tc-input">${
-      sch.enum.map(o => `<option value="${o}"${o === def ? ' selected' : ''}>${o}</option>`).join('')
+    ctrl = `<select id="${id}" class="tc-input">${empty}${
+      sch.enum.map(o => `<option value="${escapeHtml(o)}"${String(o) === def ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')
     }</select>`;
   } else if (type === 'boolean') {
-    ctrl = `<select id="${id}" class="tc-input">
+    ctrl = `<select id="${id}" class="tc-input">${empty}
       <option value="true"  ${def === 'true'  ? 'selected' : ''}>true</option>
-      <option value="false" ${def !== 'true'  ? 'selected' : ''}>false</option>
+      <option value="false" ${def === 'false' || (param.required && def !== 'true') ? 'selected' : ''}>false</option>
     </select>`;
   } else {
     ctrl = `<input type="text" id="${id}" class="tc-input" value="${escapeHtml(def)}" placeholder="${escapeHtml(type)}">`;
   }
 
   return `
-    <div class="tc-prop-row hdr-ep-row" style="border-radius:10px;margin-bottom:4px;border:1px solid var(--border);border-left:3px solid #4da8ff;">
+    <div class="tc-prop-row hdr-ep-row hdr-ep-row--api">
       <div class="tc-prop-meta">
-        <div class="tc-prop-name" data-tooltip="${escapeHtml(param.name)}">${escapeHtml(param.name)}</div>
+        <div class="tc-prop-name" data-tooltip="${escapeHtml(param.name)}">${escapeHtml(param.name)}${param.required ? '<span class="tc-prop-req" data-tooltip="Required">*</span>' : ''}</div>
         <div class="tc-prop-info">
           <span class="tc-prop-type">${escapeHtml(type)}${sch.format ? ' (' + escapeHtml(sch.format) + ')' : ''}</span>
-          ${param.required ? '<span class="tc-prop-req" data-tooltip="Required">*</span>' : ''}
         </div>
       </div>
       <div class="tc-prop-input hdr-ep-input-wrap">
         ${ctrl}
-        <button type="button" class="hdr-reset-btn tooltip-below" data-input-id="${id}" data-api-default="${escapeHtml(def)}" onclick="hdrResetField(this)" data-tooltip="Reset to default">↺</button>
+        ${_hdrResetBtnHtml(id, def)}
       </div>
-      ${param.description ? `<div class="tc-prop-desc" style="padding:0 4px 4px;">${escapeHtml(param.description)}</div>` : ''}
+      ${param.description ? `<p class="tc-prop-desc hdr-desc">${escapeHtml(param.description)}</p>` : ''}
     </div>`;
+}
+
+/* Default value of a header input (by id) — used for the Reset visibility */
+function _hdrDefaultFor(inputId, btn) {
+  if (inputId.startsWith('gh-')) {
+    const safe = inputId.slice(3);
+    return getGlobalHeadersConfig().find(h => _hdrSafe(h.name) === safe)?.default || '';
+  }
+  if (inputId.startsWith('eh-')) {
+    const safe = inputId.slice(3);
+    return getEndpointHeadersConfig(currentEndpointKey).find(h => _hdrSafe(h.name) === safe)?.default || '';
+  }
+  return btn?.dataset.apiDefault || '';
+}
+
+function _hdrUpdateResetVisibility() {
+  document.querySelectorAll('#epHeadersSection .hdr-reset').forEach(btn => {
+    const el = document.getElementById(btn.dataset.inputId);
+    if (!el) return;
+    const def = _hdrDefaultFor(btn.dataset.inputId, btn);
+    let cur = el.value;
+    if (el.type === 'hidden') { try { const a = JSON.parse(cur || '[]'); const d = JSON.parse(def || '[]'); cur = JSON.stringify(a); btn.classList.toggle('is-changed', cur !== JSON.stringify(d)); return; } catch {} }
+    btn.classList.toggle('is-changed', cur !== def);
+  });
 }
 
 /* ── Reset a field to its default ── */
@@ -459,16 +676,7 @@ function hdrResetField(btn) {
   const el      = document.getElementById(inputId);
   if (!el) return;
 
-  let def = '';
-  if (inputId.startsWith('gh-')) {
-    const safe = inputId.slice(3);
-    def = getGlobalHeadersConfig().find(h => _hdrSafe(h.name) === safe)?.default || '';
-  } else if (inputId.startsWith('eh-')) {
-    const safe = inputId.slice(3);
-    def = getEndpointHeadersConfig(currentEndpointKey).find(h => _hdrSafe(h.name) === safe)?.default || '';
-  } else {
-    def = btn.dataset.apiDefault || '';
-  }
+  const def = _hdrDefaultFor(inputId, btn);
 
   if (el.type === 'hidden') {
     const wrap = el.closest('.hdr-arr-wrap');
@@ -483,77 +691,86 @@ function hdrResetField(btn) {
   } else {
     el.value = def;
   }
+  _hdrUpdateResetVisibility();
   if (typeof saveEndpointState === 'function') saveEndpointState();
+  if (typeof _updateCodegenPreview === 'function') _updateCodegenPreview();
 }
 
 /* ════════════════════════════════════════
    "HEADERS" SECTION IN THE ENDPOINT PANEL
    ════════════════════════════════════════ */
 
-/* "Global"/"Endpoint headers" group — edited directly in place (its own
-   "+", its own row for each header with ✎/↺/✕).
-   An empty group isn't shown at all — the first header can be added
-   via the "Headers" button on the panel (modal). */
+/* Group colours: Global green, Endpoint headers purple, From API spec blue */
+const HDR_GROUP_COLORS = { global: '#10d9a0', endpoint: '#b57fff', api: '#4da8ff' };
+
+function _hdrGroupPill(groupKey, title) {
+  return `<div class="f-group"><span class="f-group__pill" style="--c:${HDR_GROUP_COLORS[groupKey]}">${title}</span></div>`;
+}
+
+/* "Global"/"Endpoint headers" group — values edited in place. An empty
+   group isn't shown; headers are added via "+ Add header ▾". */
 function _hdrGroupHtml(groupKey, title, configs) {
   if (!configs.length) return '';
   const prefix = groupKey === 'global' ? 'gh-' : 'eh-';
   const rows = configs.map(h => renderCustomHeaderRow(h, prefix + _hdrSafe(h.name), groupKey)).join('');
   return `
     <div class="hdr-group" data-hdr-group="${groupKey}">
-      <div class="hdr-group-hd">
-        <span class="hdr-group-title">${title}</span>
-        <span class="hdr-group-count">${configs.length}</span>
-        <span class="hdr-group-line"></span>
-        <button type="button" class="hdr-group-add-btn tooltip-below tooltip-right" onclick="hdrToggleInlineAdd('${groupKey}')" data-tooltip="Add header">
-          <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-          </svg>
-        </button>
-      </div>
+      ${_hdrGroupPill(groupKey, title)}
       <div class="hdr-group-rows">${rows}</div>
-      <div class="hdr-inline-add" id="hdrInlineAdd-${groupKey}" style="display:none;"></div>
     </div>`;
 }
 
-/* "From API spec" group — definition is read-only (name/type/
-   required from the spec), but the value can still be entered and reset */
+/* "From API spec" group — definition is read-only, value can be changed/reset */
 function _hdrApiGroupHtml(apiParams) {
   if (!apiParams.length) return '';
-  const rows = apiParams.map(renderApiHeaderRow).join('');
   return `
     <div class="hdr-group" data-hdr-group="api">
-      <div class="hdr-group-hd">
-        <span class="hdr-group-title">From API spec</span>
-        <span class="hdr-group-count">${apiParams.length}</span>
-        <span class="hdr-group-line"></span>
-      </div>
-      <div class="hdr-group-rows">${rows}</div>
+      ${_hdrGroupPill('api', 'From API spec')}
+      <div class="hdr-group-rows">${apiParams.map(renderApiHeaderRow).join('')}</div>
     </div>`;
 }
 
-/* Returns '' when there's nothing to configure — an empty "Headers /
-   No headers" section with no way to act on it (the add-header button
-   only exists once at least one group is rendered) is just dead
-   weight in every endpoint panel. */
+/* "+ Add header ▾" — one primary pill with a menu (Global / Endpoint) */
+function _hdrAddMenuHtml() {
+  const [m, p] = (currentEndpointKey || '').split(' ');
+  return `
+    <span class="hdr-addm">
+      <button type="button" class="f-pill-primary hdr-addb" aria-haspopup="menu" aria-expanded="false">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Add header
+        <svg class="hdr-addchev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <span class="hdr-addmenu" role="menu">
+        <button type="button" class="hdr-addi" role="menuitem" onclick="hdrToggleInlineAdd('global')"><b>Global header</b><span>Sent with every request</span></button>
+        <button type="button" class="hdr-addi" role="menuitem" onclick="hdrToggleInlineAdd('endpoint')"><b>Endpoint header</b><span>Only for ${escapeHtml(m || '')} ${escapeHtml(p || '')}</span></button>
+      </span>
+    </span>`;
+}
+
 function buildEndpointHeadersHtml(ep) {
   const globalCfg = getGlobalHeadersConfig();
   const epCfg     = currentEndpointKey ? getEndpointHeadersConfig(currentEndpointKey) : [];
   const apiParams = (ep.parameters || []).filter(p => p.in === 'header');
   const total     = globalCfg.length + epCfg.length + apiParams.length;
+  const canAdd    = SPECTRA_CONFIG.showGlobalHeaders !== false;
 
-  if (!total) return '';
+  if (!total && !canAdd) return '';
+  const anyDesc = apiParams.some(p => p.description);
 
   return `
-    <div id="epHeadersSection" class="ep-section" style="border-top:1px solid var(--border);">
+    <section id="epHeadersSection" class="ep-section">
       <div class="ep-section-hd">
         <span class="ep-section-title">Headers</span>
-        <span class="ep-section-line"></span>
-        <span class="ep-section-badge">${total}</span>
+        <span class="ep-section-spacer"></span>
+        ${anyDesc && typeof descToggleHtml === 'function' ? descToggleHtml() : ''}
+        ${canAdd ? _hdrAddMenuHtml() : ''}
       </div>
       <div id="epHeadersContent">
         ${_hdrGroupHtml('global', 'Global', globalCfg)}${_hdrGroupHtml('endpoint', 'Endpoint headers', epCfg)}${_hdrApiGroupHtml(apiParams)}
+        ${!total ? '<p class="hdr-empty">No headers yet — add one with “Add header”.</p>' : ''}
       </div>
-    </div>`;
+      <div class="hdr-inline-add" id="hdrInlineAdd" style="display:none;"></div>
+    </section>`;
 }
 
 /* Rebuild the section after the config changes — handles all three
@@ -578,9 +795,10 @@ function rerenderEndpointHeadersSection() {
   if (old) {
     old.replaceWith(fresh);
   } else {
-    const responseSection = document.getElementById('responseBlock')?.closest('.ep-section');
-    if (responseSection) responseSection.before(fresh);
-    else document.getElementById('tryApiForm')?.appendChild(fresh);
+    // Headers sit right after Parameters (or first, when there are none)
+    const params = document.getElementById('paramsSection');
+    if (params) params.after(fresh);
+    else document.getElementById('tryApiForm')?.prepend(fresh);
   }
 
   restoreEndpointState();
@@ -592,10 +810,16 @@ function rerenderEndpointHeadersSection() {
 function _wireHdrSectionInputs() {
   const section = document.getElementById('epHeadersSection');
   if (!section) return;
-  section.querySelectorAll('[id^="gh-"], [id^="eh-"]').forEach(el => {
-    el.addEventListener('input',  saveEndpointState);
-    el.addEventListener('change', saveEndpointState);
+  const onChange = () => {
+    saveEndpointState();
+    _hdrUpdateResetVisibility();
+    if (typeof _updateCodegenPreview === 'function') _updateCodegenPreview();
+  };
+  section.querySelectorAll('[id^="gh-"], [id^="eh-"], [id^="param-"]').forEach(el => {
+    el.addEventListener('input',  onChange);
+    el.addEventListener('change', onChange);
   });
+  _hdrUpdateResetVisibility();
   section.querySelectorAll('.hdr-arr-item-inp').forEach(inp => {
     inp.addEventListener('input', () => {
       const wrap = inp.closest('.hdr-arr-wrap');
@@ -612,168 +836,147 @@ function _wireHdrSectionInputs() {
 
 let _ghEpKey      = null;   // snapshot of currentEndpointKey at open time
 let _ghActiveTab  = 'global'; // 'global' | 'endpoint' | 'api'
+let _ghDraft      = {};       // unsaved rows per tab: { global: [...], endpoint: [...] }
+
+const ICON_INFO = `<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 16v-4M12 8h.01"/></svg>`;
+const _GH_HINT = {
+  global:   'Changes apply to new requests',
+  endpoint: 'Overrides global headers with the same name',
+  api:      'Values are set in the endpoint panel',
+};
 
 function openHeadersModal() {
   _ghEpKey     = currentEndpointKey || null;
   _ghActiveTab = 'global';
+  _ghDraft     = {};
   _renderHdrModalTabs();
   _renderHdrModalActiveTab();
   document.getElementById('globalHeadersModal').classList.add('active');
 }
 
+/* Keep what was typed on the current tab before switching */
+function _ghStashActiveTab() {
+  const list = document.getElementById('ghRowsList');
+  if (list && _ghActiveTab !== 'api') _ghDraft[_ghActiveTab] = _readEditorRows(list);
+}
+
+function _ghSwitchTab(tab) {
+  _ghStashActiveTab();
+  _ghActiveTab = tab;
+  _renderHdrModalTabs();
+  _renderHdrModalActiveTab();
+}
+
 function _renderHdrModalTabs() {
   const tabsEl = document.getElementById('ghTabs');
   if (!tabsEl) return;
-  const hasEp = !!_ghEpKey;
-
-  if (!hasEp) {
+  if (!_ghEpKey) {
     /* Outside an endpoint there's exactly one source — tabs would just confuse */
     tabsEl.innerHTML = '';
     tabsEl.style.display = 'none';
     return;
   }
-
   tabsEl.style.display = '';
-  tabsEl.innerHTML = `
-    <button type="button" class="gh-tab" data-tab="global">Global</button>
-    <button type="button" class="gh-tab" data-tab="endpoint">Endpoint headers</button>
-    <button type="button" class="gh-tab" data-tab="api">From spec</button>`;
-  tabsEl.querySelectorAll('.gh-tab').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === _ghActiveTab);
-    btn.addEventListener('click', () => {
-      _ghActiveTab = btn.dataset.tab;
-      _renderHdrModalTabs();
-      _renderHdrModalActiveTab();
-    });
-  });
+  tabsEl.className = 'f-tabs gh-tabs';
+  tabsEl.setAttribute('role', 'tablist');
+  tabsEl.innerHTML = [['global', 'Global'], ['endpoint', 'Endpoint<span class="gh-tab-long"> headers</span>'], ['api', 'From spec']].map(([k, l]) =>
+    `<button type="button" class="f-tab gh-tab${k === _ghActiveTab ? ' is-on active' : ''}" role="tab" aria-selected="${k === _ghActiveTab}" data-tab="${k}">${l}</button>`).join('');
+  tabsEl.querySelectorAll('.gh-tab').forEach(btn => btn.addEventListener('click', () => _ghSwitchTab(btn.dataset.tab)));
+}
+
+function _ghAddMenuHtml() {
+  return `
+    <span class="hdr-addm gh-addm">
+      <button type="button" class="f-pill-add" aria-haspopup="menu">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Add header
+        <svg class="hdr-addchev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <span class="hdr-addmenu gh-type-menu" role="menu">
+        ${HDR_TYPES.map(t => `<button type="button" class="gh-menu-item" role="menuitem" data-add-type="${t}">${t}</button>`).join('')}
+      </span>
+    </span>`;
 }
 
 function _renderHdrModalActiveTab() {
-  const tab      = _ghActiveTab;
-  const body     = document.getElementById('ghModalBody');
-  const footer   = document.getElementById('ghModalFooterActions');
-  const titleEl  = document.querySelector('.gh-modal-title');
-  const icon     = document.getElementById('ghModalIcon');
-  const badge    = document.getElementById('ghModalModeBadge');
-  const hint     = document.getElementById('ghModalHint');
-  const sub      = document.getElementById('ghModalSubtitle');
+  const tab     = _ghActiveTab;
+  const body    = document.getElementById('ghModalBody');
+  const badge   = document.getElementById('ghModalModeBadge');
+  const sub     = document.getElementById('ghModalSubtitle');
+  const epLabel = _ghEpKey || '';
+
+  sub.textContent = tab === 'global' ? 'Sent with every request, for all endpoints.'
+    : tab === 'endpoint' ? `Only for ${epLabel}. A header with the same name overrides the global one.`
+    : `Declared in the OpenAPI spec for ${epLabel}.`;
+  badge.textContent = tab === 'global' ? '' : epLabel;
+  badge.style.display = tab === 'global' ? 'none' : '';
+  badge.className = `gh-modal-mode-badge gh-badge--${tab}`;
 
   if (tab === 'api') {
-    titleEl.textContent = 'Headers from spec';
-    icon.innerHTML = `<svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-            d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
-    </svg>`;
-    icon.style.cssText  = 'background:rgba(77,168,255,0.12);border-color:rgba(77,168,255,0.3);color:#4da8ff;';
-    badge.textContent   = _ghEpKey || '';
-    badge.style.cssText = 'background:rgba(77,168,255,0.12);color:#4da8ff;border-color:rgba(77,168,255,0.25);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-    sub.textContent     = 'Declared in the OpenAPI spec for this endpoint';
-    hint.innerHTML      = `<svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink:0;">
-      <circle cx="12" cy="12" r="10" stroke-width="2"/>
-      <path stroke-linecap="round" stroke-width="2" d="M12 8v4l2 2"/>
-    </svg>Values are set right in the endpoint panel`;
-
     const apiParams = (currentEndpointData?.parameters || []).filter(p => p.in === 'header');
     body.innerHTML = apiParams.length
       ? `<div class="gh-api-readonly-list">${apiParams.map(_hdrApiReadonlyRow).join('')}</div>`
       : '<div class="gh-empty-state"><p class="gh-empty-sub">This endpoint doesn\'t declare any headers in the spec</p></div>';
-    footer.style.display = 'none';
+    body.querySelectorAll('.gh-ovb:not(.done)').forEach(btn => btn.addEventListener('click', () => {
+      _ghDraft.endpoint = (_ghDraft.endpoint || getEndpointHeadersConfig(_ghEpKey)).concat([{ name: btn.dataset.name, type: btn.dataset.type || 'string', default: '', enumValues: btn.dataset.enum ? btn.dataset.enum.split('\u0001') : [], arrayItemType: null }]);
+      _ghActiveTab = 'endpoint';
+      _renderHdrModalTabs();
+      _renderHdrModalActiveTab();
+    }));
+    _ghValidate();
+    document.getElementById('ghModalHint').innerHTML = `${ICON_INFO}${_GH_HINT.api}`;
     return;
   }
 
-  footer.style.display = '';
-  const isGlobal = tab === 'global';
-  const configs  = isGlobal ? getGlobalHeadersConfig() : getEndpointHeadersConfig(_ghEpKey);
-
-  if (isGlobal) {
-    titleEl.textContent = 'Global headers';
-    icon.innerHTML = `<svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="10" stroke-width="1.8"/>
-      <path stroke-width="1.8" d="M2 12h20M12 2a15.3 15.3 0 0 1 0 20M12 2a15.3 15.3 0 0 0 0 20"/>
-    </svg>`;
-    icon.style.cssText  = 'background:rgba(16,217,160,0.12);border-color:rgba(16,217,160,0.3);color:#10d9a0;';
-    badge.textContent   = 'Global';
-    badge.style.cssText = 'background:rgba(16,217,160,0.12);color:#10d9a0;border-color:rgba(16,217,160,0.25);';
-    sub.textContent     = 'Applied to all requests across all endpoints';
-    hint.innerHTML      = `<svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink:0;">
-      <circle cx="12" cy="12" r="10" stroke-width="2"/>
-      <path stroke-linecap="round" stroke-width="2" d="M12 8v4l2 2"/>
-    </svg>Changes apply to new requests`;
-  } else {
-    titleEl.textContent = 'Endpoint headers';
-    icon.innerHTML = `<svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-            d="M4 6h16M4 12h8m-8 6h16"/>
-    </svg>`;
-    icon.style.cssText  = 'background:rgba(181,127,255,0.12);border-color:rgba(181,127,255,0.3);color:#b57fff;';
-    badge.textContent   = _ghEpKey || 'Endpoint';
-    badge.style.cssText = 'background:rgba(181,127,255,0.12);color:#b57fff;border-color:rgba(181,127,255,0.25);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-    sub.textContent     = 'Applied only to this endpoint, override global headers';
-    hint.innerHTML      = `<svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="flex-shrink:0;">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-    </svg>Overrides global headers with the same name`;
-  }
+  const configs = _ghDraft[tab] || (tab === 'global' ? getGlobalHeadersConfig() : getEndpointHeadersConfig(_ghEpKey));
 
   body.innerHTML = `
+    <div class="gh-body-top">${_ghAddMenuHtml()}</div>
+    <div class="gh-cols" id="ghCols"><span>Name</span><span>Type</span><span>Default value</span><span></span></div>
     <div class="gh-empty-state" id="ghEmptyState" style="display:${configs.length ? 'none' : ''};">
-      <div class="gh-empty-icon">
-        <svg width="28" height="28" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6h16M4 12h10M4 18h16"/>
-        </svg>
-      </div>
+      <span class="gh-empty-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
       <p class="gh-empty-title">No headers</p>
-      <p class="gh-empty-sub">Click "Add header" to create the first one</p>
+      <p class="gh-empty-sub">Click “Add header” to create the first one</p>
+      <button type="button" class="gh-empty-add" data-add-type="string">+ Add header</button>
     </div>
-    <div id="ghRowsList">${configs.map(h => _hdrEditorRow(h)).join('')}</div>
-    <button type="button" id="ghAddRowBtn" class="gh-add-btn">
-      <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-      </svg>
-      Add header
-    </button>`;
+    <div id="ghRowsList">${configs.map(h => _hdrEditorRow(h)).join('')}</div>`;
 
   document.getElementById('ghRowsList').querySelectorAll('.gh-row-card').forEach(_wireEditorRow);
+  _updateGhEmpty();
+  body.querySelectorAll('[data-add-type]').forEach(btn => btn.addEventListener('click', () => {
+    document.activeElement?.blur();
+    _ghAddRow({ type: btn.dataset.addType });
+  }));
   initTcControls(body);
   _updateGhEmpty();
-
-  document.getElementById('ghAddRowBtn').addEventListener('click', () => {
-    const list = document.getElementById('ghRowsList');
-    const div  = document.createElement('div');
-    div.innerHTML = _hdrEditorRow({});
-    const row = div.firstElementChild;
-    list.appendChild(row);
-    _wireEditorRow(row);
-    initTcControls(row);
-    _updateGhEmpty();
-    row.querySelector('.hdr-name')?.focus();
-  });
+  _ghValidate();
 }
 
-/* Read-only row for an API header in the modal (no value input —
-   the value is set in the endpoint panel, only the definition here) */
+/* From spec: read-only definition + "Override in Endpoint headers" */
 function _hdrApiReadonlyRow(param) {
   const sch  = param.schema || {};
-  const type = sch.type || 'string';
+  const type = sch.enum ? 'enum' : (sch.type || 'string');
+  const epNames = (_ghDraft.endpoint || getEndpointHeadersConfig(_ghEpKey)).map(h => h.name.toLowerCase());
+  const done = epNames.includes(param.name.toLowerCase());
   return `
-    <div class="gh-api-row">
-      <div class="gh-api-row-top">
-        <span class="gh-api-row-name">${escapeHtml(param.name)}</span>
-        <span class="gh-api-row-type">${escapeHtml(type)}${sch.format ? ' (' + escapeHtml(sch.format) + ')' : ''}</span>
-        ${param.required ? '<span class="tc-prop-req" data-tooltip="Required">*</span>' : ''}
+    <div class="gh-sp">
+      <div style="min-width:0;">
+        <div class="gh-api-row-top">
+          <span class="gh-api-row-name">${escapeHtml(param.name)}${param.required ? '<span class="tc-prop-req" data-tooltip="Required">*</span>' : ''}</span>
+          <span class="gh-api-row-type">${escapeHtml(sch.type || 'string')}${sch.format ? ' (' + escapeHtml(sch.format) + ')' : ''}</span>
+        </div>
+        ${param.description ? `<p class="gh-api-row-desc">${escapeHtml(param.description)}</p>` : ''}
       </div>
-      ${param.description ? `<p class="gh-api-row-desc">${escapeHtml(param.description)}</p>` : ''}
+      <button type="button" class="gh-ovb${done ? ' done' : ''}" data-name="${escapeHtml(param.name)}" data-type="${type}"${sch.enum ? ` data-enum="${escapeHtml(sch.enum.join('\u0001'))}"` : ''}${done ? ' disabled' : ''}>${done ? 'Overridden in Endpoint headers ✓' : 'Override in Endpoint headers'}</button>
     </div>`;
 }
 
 function _saveHdrModal() {
-  if (_ghActiveTab === 'api') return; // nothing to save
-  const arr = _readEditorRows(document.getElementById('ghRowsList'));
-  if (_ghActiveTab === 'global') {
-    _saveGlobalHeadersConfig(arr);
-  } else if (_ghActiveTab === 'endpoint' && _ghEpKey) {
-    _saveEndpointHeadersConfig(_ghEpKey, arr);
-  }
+  _ghValidate();
+  if (document.getElementById('ghSaveBtn')?.disabled) return;
+  _ghStashActiveTab();
+  if (_ghDraft.global) _saveGlobalHeadersConfig(_ghDraft.global);
+  if (_ghDraft.endpoint && _ghEpKey) _saveEndpointHeadersConfig(_ghEpKey, _ghDraft.endpoint);
   document.getElementById('globalHeadersModal').classList.remove('active');
   rerenderEndpointHeadersSection();
   showToast('Headers saved', 'success');
