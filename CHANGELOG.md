@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.1] - 2026-12-21
+
+### Changed
+- The nuget.org README opens with a centered banner (logo and name); nuget.org has no way to center content otherwise
+
+### Added
+- MIT license (`LICENSE` file and package license metadata)
+
+---
+
 ## [1.4.0] - 2026-12-21
 
 ### Added

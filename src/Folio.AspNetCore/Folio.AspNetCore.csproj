@@ -15,7 +15,7 @@
 
   <PropertyGroup>
     <PackageId>Folio.AspNetCore</PackageId>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Authors>Anushervon</Authors>
     <Description>An embeddable OpenAPI documentation and testing UI for ASP.NET Core. Renders your app's OpenAPI spec through its own UI, with no separate infrastructure required.</Description>
     <PackageTags>openapi;swagger;scalar;documentation;aspnetcore;api</PackageTags>
@@ -24,6 +24,7 @@
     <PackageProjectUrl>https://github.com/bekov0004/Folio.AspNetCore</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 

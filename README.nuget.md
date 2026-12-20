@@ -1,6 +1,4 @@
-![Folio logo](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/logo-128.png)
-
-# Folio.AspNetCore
+![Folio.AspNetCore](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/banner.png)
 
 An embeddable OpenAPI documentation and testing UI for ASP.NET Core, packaged as middleware:
 no separate infrastructure, no static hosting — just a NuGet package.
