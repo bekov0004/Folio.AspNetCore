@@ -34,24 +34,61 @@ Folio turns your app's OpenAPI document into a clean documentation page that you
 
 ## Screenshots
 
-*Rendered from a sample e-commerce API spec — see [`docs/demo-openapi.json`](docs/demo-openapi.json). Click a screenshot for the full size.*
+*Rendered from a sample e-commerce API spec — see [`docs/demo-openapi.json`](docs/demo-openapi.json). Each page is shown in the light theme on the left and the dark theme on the right; click a screenshot for the full size.*
 
 <table>
   <tr>
-    <td align="center" width="50%"><img alt="Home page with the getting-started guide and API groups" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/01-home.png"><br><b>Home</b>: getting-started guide and API groups</td>
-    <td align="center" width="50%"><img alt="A GET endpoint with its query parameters and headers" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/02-endpoint-get.png"><br><b>Endpoint</b>: parameters, headers and descriptions</td>
+    <th width="50%">Light</th>
+    <th width="50%">Dark</th>
   </tr>
   <tr>
-    <td align="center"><img alt="The JSON request body editor with validation" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/03-endpoint-post-body.png"><br><b>Request body</b>: JSON editor with live validation, or a form</td>
-    <td align="center"><img alt="A sent request with the generated cURL and the actual response" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/04-execute-response.png"><br><b>Send</b>: the real response and generated code</td>
+    <td><img alt="Home page with the getting-started guide and API groups, light theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/01-home.png"></td>
+    <td><img alt="Home page with the getting-started guide and API groups, dark theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/01-home-dark.png"></td>
   </tr>
   <tr>
-    <td align="center"><img alt="The models browser showing the Product schema" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/05-schema-models.png"><br><b>Models</b>: every schema, searchable</td>
-    <td align="center"><img alt="The authorization dialog with Bearer and API key schemes" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/06-authorize.png"><br><b>Authorization</b>: the spec's security schemes</td>
+    <td colspan="2" align="center"><b>Home</b>: getting-started guide and API groups</td>
   </tr>
   <tr>
-    <td align="center"><img alt="Searching endpoints for cart" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/07-search.png"><br><b>Search</b>: find any endpoint instantly</td>
-    <td align="center"><img alt="The endpoint page in the dark theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/08-dark-mode.png"><br><b>Dark theme</b></td>
+    <td><img alt="A GET endpoint with its query parameters and headers, light theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/02-endpoint-get.png"></td>
+    <td><img alt="A GET endpoint with its query parameters and headers, dark theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/02-endpoint-get-dark.png"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Endpoint</b>: parameters, headers and descriptions</td>
+  </tr>
+  <tr>
+    <td><img alt="The JSON request body editor with validation, light theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/03-endpoint-post-body.png"></td>
+    <td><img alt="The JSON request body editor with validation, dark theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/03-endpoint-post-body-dark.png"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Request body</b>: JSON editor with live validation, or a form</td>
+  </tr>
+  <tr>
+    <td><img alt="A sent request with the generated cURL and the actual response, light theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/04-execute-response.png"></td>
+    <td><img alt="A sent request with the generated cURL and the actual response, dark theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/04-execute-response-dark.png"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Send</b>: the real response and generated code</td>
+  </tr>
+  <tr>
+    <td><img alt="The models browser showing the Product schema, light theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/05-schema-models.png"></td>
+    <td><img alt="The models browser showing the Product schema, dark theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/05-schema-models-dark.png"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Models</b>: every schema, searchable</td>
+  </tr>
+  <tr>
+    <td><img alt="The authorization dialog with Bearer and API key schemes, light theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/06-authorize.png"></td>
+    <td><img alt="The authorization dialog with Bearer and API key schemes, dark theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/06-authorize-dark.png"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Authorization</b>: the spec's security schemes</td>
+  </tr>
+  <tr>
+    <td><img alt="Searching endpoints for cart, light theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/07-search.png"></td>
+    <td><img alt="Searching endpoints for cart, dark theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/07-search-dark.png"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Search</b>: find any endpoint instantly</td>
   </tr>
 </table>
 
