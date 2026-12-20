@@ -1,22 +1,59 @@
-# Folio.AspNetCore
+<p align="center">
+  <img alt="Folio logo" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/logo.png" width="128">
+</p>
 
-An embeddable OpenAPI documentation and testing UI for ASP.NET Core,
-packaged as middleware: no separate infrastructure, no static hosting —
-just a NuGet package.
+<h1 align="center">Folio.AspNetCore</h1>
 
-![Folio in action](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/demo.gif)
+<p align="center">
+  An embeddable OpenAPI documentation and testing UI for ASP.NET Core, packaged as middleware:
+  no separate infrastructure, no static hosting — just a NuGet package.
+</p>
+
+<p align="center">
+  <a href="https://www.nuget.org/packages/Folio.AspNetCore"><img alt="NuGet version" src="https://img.shields.io/nuget/v/Folio.AspNetCore?color=e4641c"></a>
+  <a href="https://www.nuget.org/packages/Folio.AspNetCore"><img alt="NuGet downloads" src="https://img.shields.io/nuget/dt/Folio.AspNetCore?color=e4641c"></a>
+  <img alt=".NET 6 | 7 | 8 | 9" src="https://img.shields.io/badge/.NET-6%20%7C%207%20%7C%208%20%7C%209-512bd4">
+  <img alt="Works offline" src="https://img.shields.io/badge/works-offline-informational">
+</p>
+
+<p align="center">
+  <img alt="Folio in action: opening an endpoint, filling the request body, sending it and switching the code language and theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/demo.gif">
+</p>
+
+## What is it?
+
+Folio turns your app's OpenAPI document into a clean documentation page that you can also
+**use**: open an endpoint, fill in the fields, press Send and see the real response.
+
+- **One line to add.** `app.UseFolio(...)` serves the whole UI from inside the package; nothing to host or build.
+- **Any spec source.** Built-in `Microsoft.AspNetCore.OpenApi`, Swashbuckle, NSwag or a static file.
+- **Try it out.** A type-aware request builder, real requests, generated code in cURL, C#, Go, JavaScript, Python and PowerShell.
+- **Fits your app.** Environments, global headers, OpenAPI security schemes, role badges from your own `[Authorize(Roles = "...")]`.
+- **Private by default.** Fully offline, no external requests; optional login gate or your own authorization policy.
+- **Light and dark.** Both themes, on desktop and mobile.
 
 ## Screenshots
 
-*Rendered from a sample e-commerce API spec — see [`docs/demo-openapi.json`](docs/demo-openapi.json). Click a thumbnail for the full-size screenshot.*
+*Rendered from a sample e-commerce API spec — see [`docs/demo-openapi.json`](docs/demo-openapi.json). Click a screenshot for the full size.*
 
-| ![Welcome screen](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/01-home.png) | ![GET endpoint](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/02-endpoint-get.png) | ![POST endpoint with request body](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/03-endpoint-post-body.png) | ![Executed response](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/04-execute-response.png) |
-|:---:|:---:|:---:|:---:|
-| Endpoint list & model catalog | GET endpoint & response schema | Type-aware request body builder | Request execution & generated cURL |
-
-| ![Model catalog](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/05-schema-models.png) | ![Authorize modal](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/06-authorize.png) | ![Search](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/07-search.png) | ![Dark mode](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/08-dark-mode.png) |
-|:---:|:---:|:---:|:---:|
-| Full, searchable model catalog | Authorization against security schemes | Instant endpoint search | Dark mode |
+<table>
+  <tr>
+    <td align="center" width="50%"><img alt="Home page with the getting-started guide and API groups" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/01-home.png"><br><b>Home</b>: getting-started guide and API groups</td>
+    <td align="center" width="50%"><img alt="A GET endpoint with its query parameters and headers" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/02-endpoint-get.png"><br><b>Endpoint</b>: parameters, headers and descriptions</td>
+  </tr>
+  <tr>
+    <td align="center"><img alt="The JSON request body editor with validation" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/03-endpoint-post-body.png"><br><b>Request body</b>: JSON editor with live validation, or a form</td>
+    <td align="center"><img alt="A sent request with the generated cURL and the actual response" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/04-execute-response.png"><br><b>Send</b>: the real response and generated code</td>
+  </tr>
+  <tr>
+    <td align="center"><img alt="The models browser showing the Product schema" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/05-schema-models.png"><br><b>Models</b>: every schema, searchable</td>
+    <td align="center"><img alt="The authorization dialog with Bearer and API key schemes" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/06-authorize.png"><br><b>Authorization</b>: the spec's security schemes</td>
+  </tr>
+  <tr>
+    <td align="center"><img alt="Searching endpoints for cart" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/07-search.png"><br><b>Search</b>: find any endpoint instantly</td>
+    <td align="center"><img alt="The endpoint page in the dark theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/08-dark-mode.png"><br><b>Dark theme</b></td>
+  </tr>
+</table>
 
 ## Installation
 
@@ -153,7 +190,7 @@ app.UseFolio(options =>
 **You have no auth system yet** and just want to put a login in front of
 the docs — `AddFolioAuth`/`UseFolioAuth` is a self-contained alternative:
 give it a list of users and it handles cookie issuance, a login page
-(styled to match Folio's own dark theme), and the login/logout routes,
+(styled to match Folio's own design), and the login/logout routes,
 wiring itself into `UseFolio(...)` automatically:
 
 ```csharp
