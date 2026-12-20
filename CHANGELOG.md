@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.0] - 2026-12-21
+
+### Added
+- New design across the whole UI: app shell (header, sidebar, home page with a getting-started guide and API groups), request panel, form controls, JSON editor, schemas and models browser, examples, dialogs, environments, authorization and global headers
+- Light and dark themes for every screen, with a neutral graphite/white accent; colour is kept for meaning (HTTP methods, status codes, roles)
+- New leaf logo, favicons and NuGet package icon
+- The sample API now covers every feature Folio renders
+
+### Changed
+- Login page (`AddFolioAuth`/`UseFolioAuth`) redesigned with the new logo; the logo and title sit above the sign-in card
+- README rewritten with new screenshots (light and dark side by side) and a new demo GIF; the package ships a plain-Markdown copy so it renders on nuget.org
+
+### Fixed
+- API calls without a valid sign-in now get `401`/`403` instead of a redirect to the login page
+- Role badges now match routes with constrained or catch-all parameters
+
+### Removed
+- The unused Syne font
+
+---
+
 ## [1.3.0] - 2026-11-06
 
 ### Added
