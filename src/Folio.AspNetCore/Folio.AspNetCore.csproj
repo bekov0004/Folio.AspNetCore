@@ -72,7 +72,6 @@
   -->
   <PropertyGroup>
     <FolioReadmeSource>$(MSBuildThisFileDirectory)../../README.md</FolioReadmeSource>
-    <FolioReadmePacked>$(IntermediateOutputPath)nuget/README.md</FolioReadmePacked>
   </PropertyGroup>
 
   <UsingTask TaskName="FolioBuildPackageReadme" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
@@ -101,6 +100,10 @@
   </UsingTask>
 
   <Target Name="FolioPackReadme" BeforeTargets="_GetPackageFiles">
+    <!-- set here, not at the top: IntermediateOutputPath is only defined once the SDK targets have been imported -->
+    <PropertyGroup>
+      <FolioReadmePacked>$(ProjectDir)$(IntermediateOutputPath)nuget/README.md</FolioReadmePacked>
+    </PropertyGroup>
     <FolioBuildPackageReadme Source="$(FolioReadmeSource)" Destination="$(FolioReadmePacked)" />
     <ItemGroup>
       <None Include="$(FolioReadmePacked)" Pack="true" PackagePath="\README.md" />
