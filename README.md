@@ -1,3 +1,8 @@
+<!--
+  One README for GitHub and nuget.org. nuget.org escapes raw HTML, so `dotnet pack` builds the package README from this file:
+  it drops the github:start..github:end blocks and unwraps the nuget:start..nuget:end comments (see Folio.AspNetCore.csproj).
+-->
+<!-- github:start -->
 <p align="center">
   <img alt="Folio logo" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/logo.png" width="128">
 </p>
@@ -19,6 +24,20 @@
 <p align="center">
   <img alt="Folio in action: opening an endpoint, filling the request body, sending it and switching the code language and theme" src="https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/demo.gif">
 </p>
+<!-- github:end -->
+<!-- nuget:start
+![Folio.AspNetCore](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/banner.png)
+
+An embeddable OpenAPI documentation and testing UI for ASP.NET Core, packaged as middleware:
+no separate infrastructure, no static hosting — just a NuGet package.
+
+[![NuGet version](https://img.shields.io/nuget/v/Folio.AspNetCore?color=e4641c)](https://www.nuget.org/packages/Folio.AspNetCore)
+[![NuGet downloads](https://img.shields.io/nuget/dt/Folio.AspNetCore?color=e4641c)](https://www.nuget.org/packages/Folio.AspNetCore)
+![.NET 6 | 7 | 8 | 9](https://img.shields.io/badge/.NET-6%20%7C%207%20%7C%208%20%7C%209-512bd4)
+![Works offline](https://img.shields.io/badge/works-offline-informational)
+
+![Folio in action](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/demo.gif)
+nuget:end -->
 
 ## What is it?
 
@@ -34,8 +53,9 @@ Folio turns your app's OpenAPI document into a clean documentation page that you
 
 ## Screenshots
 
-*Rendered from a sample e-commerce API spec — see [`docs/demo-openapi.json`](docs/demo-openapi.json). Each page is shown in the light theme on the left and the dark theme on the right; click a screenshot for the full size.*
+*Rendered from a sample e-commerce API spec — see [`docs/demo-openapi.json`](https://github.com/bekov0004/Folio.AspNetCore/blob/main/docs/demo-openapi.json). Each page is shown in the light theme on the left and the dark theme on the right; click a screenshot for the full size.*
 
+<!-- github:start -->
 <table>
   <tr>
     <th width="50%">Light</th>
@@ -91,6 +111,25 @@ Folio turns your app's OpenAPI document into a clean documentation page that you
     <td colspan="2" align="center"><b>Search</b>: find any endpoint instantly</td>
   </tr>
 </table>
+<!-- github:end -->
+<!-- nuget:start
+| Light | Dark |
+|:---:|:---:|
+| ![Home, light theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/01-home.png) | ![Home, dark theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/01-home-dark.png) |
+| **Home**: getting-started guide and API groups | |
+| ![Endpoint, light theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/02-endpoint-get.png) | ![Endpoint, dark theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/02-endpoint-get-dark.png) |
+| **Endpoint**: parameters, headers and descriptions | |
+| ![Request body, light theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/03-endpoint-post-body.png) | ![Request body, dark theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/03-endpoint-post-body-dark.png) |
+| **Request body**: JSON editor with live validation, or a form | |
+| ![Send, light theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/04-execute-response.png) | ![Send, dark theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/04-execute-response-dark.png) |
+| **Send**: the real response and generated code | |
+| ![Models, light theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/05-schema-models.png) | ![Models, dark theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/05-schema-models-dark.png) |
+| **Models**: every schema, searchable | |
+| ![Authorization, light theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/06-authorize.png) | ![Authorization, dark theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/06-authorize-dark.png) |
+| **Authorization**: the spec's security schemes | |
+| ![Search, light theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/07-search.png) | ![Search, dark theme](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/screenshots/07-search-dark.png) |
+| **Search**: find any endpoint instantly | |
+nuget:end -->
 
 ## Installation
 
@@ -98,7 +137,7 @@ Folio turns your app's OpenAPI document into a clean documentation page that you
 dotnet add package Folio.AspNetCore
 ```
 
-See [CHANGELOG.md](CHANGELOG.md) for release history, and the
+See [CHANGELOG.md](https://github.com/bekov0004/Folio.AspNetCore/blob/main/CHANGELOG.md) for release history, and the
 [Wiki](https://github.com/bekov0004/Folio.AspNetCore/wiki) for full docs
 (getting started, authorization, FAQ).
 
@@ -262,7 +301,7 @@ into a `<script>` tag on the fly before the rest of the scripts load — the
 UI itself hardcodes nothing and works with whatever OpenAPI document you
 point it at.
 
-The package's static assets live in this repo under [`assets/ui/`](assets/ui/)
+The package's static assets live in this repo under [`assets/ui/`](https://github.com/bekov0004/Folio.AspNetCore/tree/main/assets/ui)
 so everything embedded in the published package is visible right here —
 nothing is pulled in from an external source at build time.
 

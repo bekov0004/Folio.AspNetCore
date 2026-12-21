@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Headings inside endpoint descriptions were shown uppercase and underlined, like page headings
 - Markdown from the spec is sanitized before it is shown: scripts, frames, event-handler attributes and `javascript:` links are removed
 
+### Changed
+- One README again: the nuget.org copy (`README.nuget.md`) is gone. `dotnet pack` builds the package README from `README.md`, swapping the HTML header and screenshot table (which nuget.org would show as text) for plain-Markdown versions
+
 ---
 
 ## [1.4.1] - 2026-12-21

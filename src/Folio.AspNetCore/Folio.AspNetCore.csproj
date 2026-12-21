@@ -62,9 +62,49 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- nuget.org escapes raw HTML, so the package ships README.nuget.md, a plain-Markdown copy of README.md: keep the two in sync. -->
-    <None Include="../../README.nuget.md" Pack="true" PackagePath="\README.md" />
     <None Include="../../assets/icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <!--
+    nuget.org escapes raw HTML, so the package README is built from README.md at pack time:
+    "github:start ... github:end" comment blocks are dropped and "nuget:start ... nuget:end" comments are unwrapped.
+    One README, no copy to keep in sync.
+  -->
+  <PropertyGroup>
+    <FolioReadmeSource>$(MSBuildThisFileDirectory)../../README.md</FolioReadmeSource>
+    <FolioReadmePacked>$(IntermediateOutputPath)nuget/README.md</FolioReadmePacked>
+  </PropertyGroup>
+
+  <UsingTask TaskName="FolioBuildPackageReadme" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var text = File.ReadAllText(Source);
+        text = Regex.Replace(text, @"\A<!--\r?\n[\s\S]*?\r?\n-->\r?\n", "");
+        text = Regex.Replace(text, @"<!-- github:start -->[\s\S]*?<!-- github:end -->\r?\n", "");
+        text = Regex.Replace(text, @"<!-- nuget:start\r?\n([\s\S]*?)nuget:end -->", "$1");
+        var html = Regex.Match(text, @"^\s*<(p|table|img|h1|a|div)\b[^>]*>", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+        if (html.Success)
+        {
+            Log.LogError("README.md: raw HTML outside a github:start/github:end block would show as text on nuget.org: " + html.Value);
+            return false;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Destination));
+        File.WriteAllText(Destination, text);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="FolioPackReadme" BeforeTargets="_GetPackageFiles">
+    <FolioBuildPackageReadme Source="$(FolioReadmeSource)" Destination="$(FolioReadmePacked)" />
+    <ItemGroup>
+      <None Include="$(FolioReadmePacked)" Pack="true" PackagePath="\README.md" />
+    </ItemGroup>
+  </Target>
 
 </Project>
