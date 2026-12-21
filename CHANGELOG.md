@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Headings inside endpoint descriptions were shown uppercase and underlined, like page headings
 - Markdown from the spec is sanitized before it is shown: scripts, frames, event-handler attributes and `javascript:` links are removed
+- Request body JSON ↔ Fields: a field cleared in Fields mode vanished from the JSON; it now stays (`""` for text, `null` for numbers, dates and the like). Untouched fields round-trip as they were: `""` and `null` are kept, missing keys are not added (booleans and enums no longer add `false` / their first value)
+- Request body Fields: values containing quotes, `<`, `>` or `&` were cut off or garbled when switching to Fields
+- The generated code (cURL, C#, …) did not update while editing in Fields mode or after Reset there
+- "+ Add item" in an array of objects now starts from the schema's example, so the new item's JSON matches its fields
 
 ### Changed
 - One README again: the nuget.org copy (`README.nuget.md`) is gone. `dotnet pack` builds the package README from `README.md`, swapping the HTML header and screenshot table (which nuget.org would show as text) for plain-Markdown versions

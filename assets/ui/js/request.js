@@ -63,9 +63,9 @@ function _tcPrimRow(isch, value) {
       <option value="false" ${value===false||value==='false'?'selected':''}>false</option>
     </select>`;
   } else if (type === 'integer' || type === 'number') {
-    ctrl = `<input type="number" value="${value??''}" class="${BODY_INPUT_CLS}">`;
+    ctrl = `<input type="number" value="${escapeHtml(value??'')}" class="${BODY_INPUT_CLS}">`;
   } else {
-    ctrl = `<input type="text" value="${value??''}" placeholder="${type}" class="${BODY_INPUT_CLS}">`;
+    ctrl = `<input type="text" value="${escapeHtml(value??'')}" placeholder="${type}" class="${BODY_INPUT_CLS}">`;
   }
   return `<div class="tc-prim-item">${ctrl}<button type="button" class="tc-prim-remove" onclick="tcPrimArrRemove(this)">×</button></div>`;
 }
@@ -97,8 +97,11 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
   const typeLabel = _tcType(schema);
 
   /* Property Row — for primitives */
+  /* Whether the key was in the JSON the cards were built from, so an empty field can round-trip
+     ("" stays "", null stays null, a missing key stays missing) */
+  const tcInit = initValue === undefined ? 'absent' : initValue === null ? 'null' : 'present';
   const leaf = (ctrl) => `
-    <div class="tc-prop-row" data-tc-name="${name}">
+    <div class="tc-prop-row" data-tc-name="${name}" data-tc-init="${tcInit}">
       <div class="tc-prop-meta">
         <div class="tc-prop-name" data-tooltip="${name}">${name}${isRequired ? '<span class="tc-prop-req" data-tooltip="Required field">*</span>' : ''}</div>
         <div class="tc-prop-info">
@@ -135,12 +138,12 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
 
   /* ─ Number / Integer ─ */
   if (type === 'integer' || type === 'number') {
-    return leaf(`<input type="number" data-tc-field="${name}" value="${initValue??schema.default??''}" placeholder="${type}" class="${BODY_INPUT_CLS}">`);
+    return leaf(`<input type="number" data-tc-field="${name}" value="${escapeHtml(initValue??schema.default??'')}" placeholder="${type}" class="${BODY_INPUT_CLS}">`);
   }
 
   /* ─ String (format-aware) ─ */
   if (type === 'string') {
-    const cur = String(initValue ?? schema.default ?? '');
+    const cur = escapeHtml(String(initValue ?? schema.default ?? ''));
     const f   = schema.format;
     let ctrl = '';
     if      (f === 'date-time') ctrl = `<input type="datetime-local" data-tc-field="${name}" value="${cur ? cur.slice(0,16) : ''}" class="${BODY_INPUT_CLS}">`;
@@ -194,7 +197,7 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
   /* ─ Array without schema (textarea fallback) ─ */
   if (type === 'array') {
     const cur = initValue !== undefined ? (typeof initValue === 'string' ? initValue : safeJsonStringify(initValue)) : '[]';
-    return leaf(`<textarea data-tc-field="${name}" class="${BODY_INPUT_CLS}" rows="3" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" spellcheck="false" placeholder="[...]">${cur}</textarea>`);
+    return leaf(`<textarea data-tc-field="${name}" class="${BODY_INPUT_CLS}" rows="3" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" spellcheck="false" placeholder="[...]">${escapeHtml(cur)}</textarea>`);
   }
 
   /* ─ Object with known fields (inline collapsible) ─ */
@@ -222,7 +225,7 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
   /* ─ Object without schema (textarea fallback) ─ */
   {
     const cur = initValue !== undefined ? (typeof initValue === 'string' ? initValue : safeJsonStringify(initValue)) : '{}';
-    return leaf(`<textarea data-tc-field="${name}" class="${BODY_INPUT_CLS}" rows="3" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" spellcheck="false" placeholder="{...}">${cur}</textarea>`);
+    return leaf(`<textarea data-tc-field="${name}" class="${BODY_INPUT_CLS}" rows="3" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" spellcheck="false" placeholder="{...}">${escapeHtml(cur)}</textarea>`);
   }
 }
 
@@ -250,7 +253,10 @@ function tcArrAdd(btn) {
   const depth = parseInt(card.dataset.depth || '0', 10);
   const idx   = items.querySelectorAll(':scope > .tc-arr-item').length + 1;
   const div   = document.createElement('div');
-  div.innerHTML = _tcObjItem(isch, {}, idx, depth);
+  /* start from the schema's example so the new item's JSON matches what its fields show */
+  let seed = {};
+  try { seed = generateExampleFromSchema(isch, apiSpec?.components) || {}; } catch {}
+  div.innerHTML = _tcObjItem(isch, seed, idx, depth);
   items.appendChild(div.firstElementChild);
   const newItem = items.lastElementChild;
   newItem.classList.remove('tc-collapsed');
@@ -344,13 +350,30 @@ function _tcVal(schema, name, containerEl) {
   const el = card.querySelector('[data-tc-field]');
   if (!el) return undefined;
   const v = el.value;
-  if (v === '' || v == null) return undefined;
+  /* Not in the JSON and never edited: leave it out, even when the control shows a default (false, first enum value) */
+  if (card.dataset.tcInit === 'absent' && el.dataset.tcTouched !== '1') return undefined;
+  if (v === '' || v == null) {
+    /* Cleared by the user: keep the key ("" for text, null otherwise); untouched: give back what the JSON had */
+    if (el.dataset.tcTouched === '1') {
+      if (schema.enum) return schema.nullable ? null : undefined;
+      return type === 'string' && !_tcIsNonTextString(schema) ? '' : null;
+    }
+    const init = card.dataset.tcInit;
+    if (init === 'null') return null;
+    if (init === 'present') return type === 'string' ? '' : null;
+    return undefined;
+  }
   if (type === 'integer' || type === 'number') return isNaN(Number(v)) ? v : Number(v);
   if (type === 'boolean') return v === 'true';
   if (type === 'array' || type === 'object') {
     try { return JSON.parse(v); } catch { return v; }
   }
   return v;
+}
+
+/* date/time inputs can't hold an empty string meaningfully: a cleared one means "no value" */
+function _tcIsNonTextString(schema) {
+  return ['date-time', 'date', 'time'].includes(schema.format);
 }
 
 function buildJsonFromDom(schema, containerEl) {
@@ -422,6 +445,8 @@ function tcSyncCards() {
   ta.value = safeJsonStringify(buildJsonFromDom(_currentBodySchema, container));
   validateJson(ta); syncHighlight(ta); saveEndpointState();
   updateObjCounters(container);
+  /* the textarea was set from code (no input event), so refresh the generated cURL/C#/... ourselves */
+  if (typeof _updateCodegenPreview === 'function') _updateCodegenPreview();
 }
 
 /* ══════════════════════════════════
@@ -495,6 +520,7 @@ function initBodyToggle(resolved, initBody) {
       const ta = document.getElementById('requestBody');
       if (ta) { ta.value = initBody; validateJson(ta); syncHighlight(ta); }
       syncJsonToBodyCards(resolved);
+      if (typeof _updateCodegenPreview === 'function') _updateCodegenPreview();
     }
   });
 }
