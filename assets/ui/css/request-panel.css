@@ -206,6 +206,11 @@ pre {
   border: none !important;
   padding: 0 !important;
 }
+#content .ep-description :is(h1, h2, h3, h4, h5, h6) {
+  font-family: 'Lexend', sans-serif !important; font-size: 12.5px !important; letter-spacing: 0 !important;
+  color: var(--text-secondary) !important; margin: 8px 0 4px !important; word-break: normal !important;
+  text-transform: none !important; border: 0 !important; padding: 0 !important; font-weight: 600 !important;
+}
 .ep-description pre {
   background: var(--bg-elevated);
   border: 1px solid var(--border);

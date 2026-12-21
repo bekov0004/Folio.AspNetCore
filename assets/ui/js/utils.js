@@ -10,6 +10,28 @@ function escapeHtml(s) {
 }
 
 /**
+ * Renders spec Markdown (info.description, operation descriptions) to safe HTML.
+ * Specs may carry raw HTML, so scripts, frames, event handlers and javascript: links are removed;
+ * links open in a new tab.
+ */
+function renderMarkdown(md) {
+  if (md == null || md === '') return '';
+  if (typeof marked === 'undefined') return `<p>${escapeHtml(md)}</p>`;
+  const doc = new DOMParser().parseFromString(`<body>${marked.parse(String(md))}</body>`, 'text/html');
+  doc.querySelectorAll('script, style, iframe, object, embed, form, input, button, textarea, select, link, meta, base').forEach(el => el.remove());
+  doc.querySelectorAll('*').forEach(el => {
+    for (const { name, value } of [...el.attributes]) {
+      if (/^on/i.test(name) || (/^(href|src|xlink:href|action|formaction)$/i.test(name) && /^\s*(javascript|vbscript|data):/i.test(value) && !(name.toLowerCase() === 'src' && /^\s*data:image\//i.test(value)))) el.removeAttribute(name);
+    }
+    if (el.tagName === 'A' && el.getAttribute('href') && !el.getAttribute('href').startsWith('#')) {
+      el.setAttribute('target', '_blank');
+      el.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+  return doc.body.innerHTML;
+}
+
+/**
  * JSON syntax highlighting — returns HTML with span tags
  */
 function highlightJson(str) {

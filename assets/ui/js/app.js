@@ -257,6 +257,24 @@ function _homeGuideHtml() {
   return `<div class="home-steps home-steps--${steps.length}">${steps.join('')}</div>`;
 }
 
+/** Long API descriptions are collapsed to a few lines with a "Show more" toggle. */
+const HOME_DESC_MAX = 220;
+function _homeDescCollapse() {
+  const wrap = document.getElementById('homeDescWrap');
+  if (!wrap) return;
+  const desc = wrap.querySelector('.home-desc');
+  const btn = document.getElementById('homeDescMore');
+  if (desc.scrollHeight <= HOME_DESC_MAX + 40) return;
+  wrap.classList.add('is-collapsible', 'is-collapsed');
+  btn.hidden = false;
+  btn.addEventListener('click', () => {
+    const collapsed = wrap.classList.toggle('is-collapsed');
+    btn.textContent = collapsed ? 'Show more' : 'Show less';
+    btn.setAttribute('aria-expanded', String(!collapsed));
+  });
+  btn.setAttribute('aria-expanded', 'false');
+}
+
 function renderWelcome() {
   const content = document.getElementById('content');
   const info    = apiSpec.info || {};
@@ -291,7 +309,7 @@ function renderWelcome() {
           <h1 class="home-title">${escapeHtml(info.title || 'API Documentation')}</h1>
           ${version ? `<span class="home-ver">v${escapeHtml(version)}</span>` : ''}
         </div>
-        ${info.description ? `<div class="home-desc">${escapeHtml(String(info.description).split('\n\n')[0])}</div>` : ''}
+        ${info.description ? `<div class="home-desc-wrap" id="homeDescWrap"><div class="home-desc md">${renderMarkdown(info.description)}</div><button type="button" class="home-desc-more" id="homeDescMore" hidden>Show more</button></div>` : ''}
         <div class="home-meta">
           <div class="home-base">
             <span class="home-base-l">Base URL</span>
@@ -331,6 +349,7 @@ function renderWelcome() {
     if (grp) { _homeRevealGroup(grp.dataset.tag); return; }
   });
   document.getElementById('homeCopyBase').addEventListener('click', ev => flashCopied(ev.currentTarget, baseUrl));
+  _homeDescCollapse();
   document.getElementById('homeGuideToggle').addEventListener('click', () => {
     localStorage.setItem(HOME_GUIDE_KEY, guideHidden ? '0' : '1');
     renderWelcome();

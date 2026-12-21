@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.2] - 2026-12-21
+
+### Added
+- The home page renders the whole API description (`info.description`) as Markdown: headings, emphasis, code, tables, lists, links and quotes. Long descriptions collapse behind a "Show more" toggle
+
+### Fixed
+- Headings inside endpoint descriptions were shown uppercase and underlined, like page headings
+- Markdown from the spec is sanitized before it is shown: scripts, frames, event-handler attributes and `javascript:` links are removed
+
+---
+
 ## [1.4.1] - 2026-12-21
 
 ### Changed

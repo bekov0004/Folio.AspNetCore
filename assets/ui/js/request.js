@@ -987,7 +987,7 @@ function showEndpoint(path, method) {
           ${ep.deprecated ? '<span class="ep-deprecated">Deprecated</span>' : ''}
         </div>
         ${ep.summary || rolesHtml ? `<div class="ep-summary-row">${ep.summary ? `<p class="ep-summary">${escapeHtml(ep.summary)}</p>` : ''}${rolesHtml}</div>` : ''}
-        ${ep.description ? `<div class="ep-description">${marked.parse(ep.description)}</div>` : ''}
+        ${ep.description ? `<div class="ep-description">${renderMarkdown(ep.description)}</div>` : ''}
       </div>
       <form id="tryApiForm" enctype="multipart/form-data">${formContent}</form>
     </div>`;
