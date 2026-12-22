@@ -27,6 +27,37 @@ function normalizeSchemaShape(schema) {
   return s;
 }
 
+/* OpenAPI 3.1+ (ASP.NET Core 10 and later) writes a nullable object as
+   oneOf: [{ type: 'null' }, { $ref }]. Rewrites such unions once, on load, into
+   the { $ref, nullable: true } form the rest of the UI already understands. */
+function normalizeSpec(spec) {
+  const isNull = v => v && typeof v === 'object' && !v.$ref && (v.type === 'null' || (Array.isArray(v.type) && v.type.length === 1 && v.type[0] === 'null'));
+  const seen = new WeakSet();
+  const walk = node => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return node;
+    seen.add(node);
+    if (Array.isArray(node)) { for (let i = 0; i < node.length; i++) node[i] = walk(node[i]); return node; }
+    for (const k of Object.keys(node)) node[k] = walk(node[k]);
+    for (const key of ['oneOf', 'anyOf']) {
+      const vs = node[key];
+      if (!Array.isArray(vs) || !vs.some(isNull)) continue;
+      const rest = vs.filter(v => !isNull(v));
+      node.nullable = true;
+      if (rest.length === 1 && !node.discriminator && !node.properties) {
+        delete node[key];
+        const { description, ...only } = rest[0];
+        for (const [k, v] of Object.entries(only)) if (!(k in node)) node[k] = v;
+        if (description && !node.description) node.description = description;
+      } else if (rest.length) node[key] = rest;
+    }
+    return node;
+  };
+  return walk(spec);
+}
+
+/* Keywords written next to a $ref (allowed since OpenAPI 3.1: default, example, description…) */
+const _refSiblings = schema => { const { $ref, ...rest } = schema; return rest; };
+
 /* Name of the discriminator value for a variant ($ref) of a oneOf/anyOf */
 function _variantKey(schema, variant, idx) {
   const map = schema.discriminator?.mapping || {};
@@ -44,10 +75,7 @@ function resolveSchema(schema, components, visited = new Set()) {
     if (!ref) return {};
     const next = new Set(visited);
     next.add(name);
-    const r = resolveSchema(ref, components, next);
-    if (schema.description) r.description = schema.description;
-    if (schema.nullable) r.nullable = true;
-    return r;
+    return Object.assign(resolveSchema(ref, components, next), _refSiblings(schema));
   }
   if (schema.allOf) {
     // Outer properties/required (e.g. ASP.NET multipart forms put "required" next to allOf) are kept too
@@ -112,7 +140,7 @@ function shallowSchema(schema, depthGuard = 0) {
   if (schema.$ref) {
     const name = schema.$ref.replace('#/components/schemas/', '');
     const inner = shallowSchema(comps[name] || {}, depthGuard + 1);
-    return { s: { ...inner.s, ...(schema.description ? { description: schema.description } : {}), ...(schema.nullable ? { nullable: true } : {}) }, ref: name };
+    return { s: { ...inner.s, ..._refSiblings(schema) }, ref: name };
   }
   if (schema.allOf) {
     const merged = { properties: {}, required: [] };

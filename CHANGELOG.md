@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.0] - 2026-12-22
+
+### Added
+- .NET 10 and .NET 11 targets: the package now ships builds for net6.0, net7.0, net8.0, net9.0, net10.0 and net11.0
+- OpenAPI 3.1 and 3.2 documents, as written by ASP.NET Core 10 and 11, are shown the same way as 3.0 ones
+- A GitHub Actions workflow publishes the package to nuget.org when a `v*` tag is pushed (it does not run on ordinary pushes)
+
+### Fixed
+- Nullable objects written as `oneOf: [{ "type": "null" }, { "$ref": ... }]` (OpenAPI 3.1+) were shown as a plain `null` text field; they are edited as the referenced object again
+- Keywords next to a `$ref` (allowed since OpenAPI 3.1), such as `default` and `example`, were ignored: a parameter like `sort` lost its default value
+
+### Changed
+- The sample app targets .NET 9, 10 and 11
+
+---
+
 ## [1.4.2] - 2026-12-21
 
 ### Added

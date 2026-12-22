@@ -468,7 +468,7 @@ async function initApp() {
   try {
     const response = await fetch(OPENAPI_FILE);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    apiSpec = await response.json();
+    apiSpec = normalizeSpec(await response.json());
     renderSidebar();
     document.getElementById('schemaViewBtn').disabled = false;
     _updateImportServersBtn();

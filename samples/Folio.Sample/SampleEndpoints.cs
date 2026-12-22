@@ -5,8 +5,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi.Any;
+#if NET10_0_OR_GREATER
+using Microsoft.OpenApi; // Microsoft.OpenApi 2.x+: one namespace, OpenAPI 3.1 output
+#else
 using Microsoft.OpenApi.Models;
+#endif
 
 namespace Folio.Sample;
 
@@ -59,12 +62,16 @@ internal static class SampleEndpoints
                     """;
 
                 document.Components ??= new OpenApiComponents();
+#if NET10_0_OR_GREATER
+                document.Components.SecuritySchemes = new Dictionary<string, IOpenApiSecurityScheme>
+#else
                 document.Components.SecuritySchemes = new Dictionary<string, OpenApiSecurityScheme>
+#endif
                 {
-                    ["Bearer"] = new() { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT", Description = "Any non-empty token is accepted by this sample." },
-                    ["ApiKey"] = new() { Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Header, Name = "X-Api-Key", Description = "Use the key `demo-key`." },
-                    ["Basic"] = new() { Type = SecuritySchemeType.Http, Scheme = "basic", Description = "Use admin / admin." },
-                    ["OAuth2"] = new()
+                    ["Bearer"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT", Description = "Any non-empty token is accepted by this sample." },
+                    ["ApiKey"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Header, Name = "X-Api-Key", Description = "Use the key `demo-key`." },
+                    ["Basic"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "basic", Description = "Use admin / admin." },
+                    ["OAuth2"] = new OpenApiSecurityScheme
                     {
                         Type = SecuritySchemeType.OAuth2,
                         Description = "Shown as “not supported yet” in Folio.",
@@ -80,7 +87,11 @@ internal static class SampleEndpoints
                     },
                 };
 
+#if NET10_0_OR_GREATER
+                document.Tags = new HashSet<OpenApiTag>
+#else
                 document.Tags = new List<OpenApiTag>
+#endif
                 {
                     new() { Name = "Products", Description = "Catalog items: filtering, CRUD, images and export." },
                     new() { Name = "Orders", Description = "Checkout with nested addresses, line items and status history." },
@@ -95,6 +106,9 @@ internal static class SampleEndpoints
 
             options.AddOperationTransformer((operation, context, _) =>
             {
+#if NET10_0_OR_GREATER
+                var document = context.Document;
+#endif
                 var metadata = context.Description.ActionDescriptor.EndpointMetadata;
 
                 var schemes = metadata.OfType<RequiresSchemes>().SelectMany(r => r.Schemes).ToArray();
@@ -102,8 +116,13 @@ internal static class SampleEndpoints
                 {
                     operation.Security = schemes.Select(s => new OpenApiSecurityRequirement
                     {
+#if NET10_0_OR_GREATER
+                        [new OpenApiSecuritySchemeReference(s, document)] = [],
+#else
                         [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = s } }] = [],
+#endif
                     }).ToList();
+                    operation.Responses ??= new OpenApiResponses();
                     operation.Responses.TryAdd("401", new OpenApiResponse { Description = "Missing or invalid credentials." });
                 }
 

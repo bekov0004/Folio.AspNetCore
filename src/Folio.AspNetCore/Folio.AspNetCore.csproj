@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net6.0;net7.0;net8.0;net9.0</TargetFrameworks>
+    <TargetFrameworks>net6.0;net7.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -11,11 +11,16 @@
          init-only-properties warning from the JSON source generator is a
          false positive on older TFMs. -->
     <NoWarn>$(NoWarn);SYSLIB1037</NoWarn>
+    <!-- Targeting net10.0+ turns on NuGet package pruning, which drops
+         Microsoft.Extensions.FileProviders.Embedded on net8.0/net9.0 (it ships in
+         the shared framework there) and with it the build step that embeds the
+         UI's file manifest: Folio would then fail at startup on .NET 8 and 9. -->
+    <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
   </PropertyGroup>
 
   <PropertyGroup>
     <PackageId>Folio.AspNetCore</PackageId>
-    <Version>1.4.2</Version>
+    <Version>1.5.0</Version>
     <Authors>Anushervon</Authors>
     <Description>An embeddable OpenAPI documentation and testing UI for ASP.NET Core. Renders your app's OpenAPI spec through its own UI, with no separate infrastructure required.</Description>
     <PackageTags>openapi;swagger;scalar;documentation;aspnetcore;api</PackageTags>

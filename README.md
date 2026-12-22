@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://www.nuget.org/packages/Folio.AspNetCore"><img alt="NuGet version" src="https://img.shields.io/nuget/v/Folio.AspNetCore?color=e4641c"></a>
   <a href="https://www.nuget.org/packages/Folio.AspNetCore"><img alt="NuGet downloads" src="https://img.shields.io/nuget/dt/Folio.AspNetCore?color=e4641c"></a>
-  <img alt=".NET 6 | 7 | 8 | 9" src="https://img.shields.io/badge/.NET-6%20%7C%207%20%7C%208%20%7C%209-512bd4">
+  <img alt=".NET 6 to 11" src="https://img.shields.io/badge/.NET-6%20%E2%80%93%2011-512bd4">
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-informational">
 </p>
 
@@ -33,7 +33,7 @@ no separate infrastructure, no static hosting — just a NuGet package.
 
 [![NuGet version](https://img.shields.io/nuget/v/Folio.AspNetCore?color=e4641c)](https://www.nuget.org/packages/Folio.AspNetCore)
 [![NuGet downloads](https://img.shields.io/nuget/dt/Folio.AspNetCore?color=e4641c)](https://www.nuget.org/packages/Folio.AspNetCore)
-![.NET 6 | 7 | 8 | 9](https://img.shields.io/badge/.NET-6%20%7C%207%20%7C%208%20%7C%209-512bd4)
+![.NET 6 to 11](https://img.shields.io/badge/.NET-6%20%E2%80%93%2011-512bd4)
 ![Works offline](https://img.shields.io/badge/works-offline-informational)
 
 ![Folio in action](https://raw.githubusercontent.com/bekov0004/Folio.AspNetCore/main/docs/demo.gif)
@@ -307,7 +307,8 @@ nothing is pulled in from an external source at build time.
 
 ## Requirements
 
-- ASP.NET Core, .NET 6, 7, 8, or 9.
+- ASP.NET Core on .NET 6, 7, 8, 9, 10 or 11.
+- OpenAPI 3.0, 3.1 and 3.2 documents (ASP.NET Core 10 writes 3.1, ASP.NET Core 11 writes 3.2).
 - No internet connection required at all: fonts, Tailwind CSS, marked.js,
   and flatpickr are all bundled locally and embedded into the package
   assembly along with the rest of the UI — zero external requests, both at

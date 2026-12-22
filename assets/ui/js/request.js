@@ -533,6 +533,7 @@ function generateExampleFromSchema(schema, components, visited = new Set()) {
   if (schema.example !== undefined) return schema.example;
 
   if (schema.$ref) {
+    if (schema.default !== undefined && schema.default !== null) return schema.default;
     const name = schema.$ref.replace('#/components/schemas/', '');
     if (visited.has(name)) return null;
     const ref  = components?.schemas?.[name];
