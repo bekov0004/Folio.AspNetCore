@@ -376,6 +376,44 @@ function _tcIsNonTextString(schema) {
   return ['date-time', 'date', 'time'].includes(schema.format);
 }
 
+/* ══════════════════════════════════════
+   DOM → form fields (multipart / urlencoded)
+   Nested values get ASP.NET model-binding keys: "cover.caption",
+   "slides[0].file"; a primitive array repeats its key. Files sit at
+   their own path, so a file inside an object or a list binds too.
+   ══════════════════════════════════════ */
+function collectFormFields(schema, containerEl, append, prefix = '') {
+  for (const [name, prop] of Object.entries(schema.properties || {})) {
+    const key  = prefix + name;
+    const type = prop.type || (prop.properties ? 'object' : prop.items ? 'array' : '');
+
+    if ((type === 'object' || prop.properties) && prop.properties && Object.keys(prop.properties).length) {
+      const body = containerEl.querySelector(`:scope > .tc-card--object[data-tc-name="${name}"] > .tc-obj-body`);
+      if (body) collectFormFields(prop, body, append, key + '.');
+      continue;
+    }
+    if (type === 'array' && prop.items?.properties && Object.keys(prop.items.properties).length) {
+      const card = containerEl.querySelector(`:scope > .tc-card--arr-obj[data-tc-name="${name}"]`);
+      card?.querySelectorAll(':scope > .tc-arr-items > .tc-arr-item > .tc-arr-item-body')
+        .forEach((body, i) => collectFormFields(prop.items, body, append, `${key}[${i}].`));
+      continue;
+    }
+    const card = containerEl.querySelector(`:scope > [data-tc-name="${name}"]`);
+    if (!card) continue;
+    if (_isBinary(prop) || (type === 'array' && _isBinary(prop.items))) {
+      for (const file of card.querySelector('input[type="file"]')?.files || []) append(key, file);
+      continue;
+    }
+    if (type === 'array' && _isPrimArray(prop.items)) {
+      card.querySelectorAll('.tc-prim-arr-items > .tc-prim-item input, .tc-prim-arr-items > .tc-prim-item select')
+        .forEach(el => { if (el.value !== '') append(key, el.value); });
+      continue;
+    }
+    const el = card.querySelector('[data-tc-field]');
+    if (el && el.value !== '') append(key, el.value);
+  }
+}
+
 function buildJsonFromDom(schema, containerEl) {
   const obj = {};
   for (const [name, prop] of Object.entries(schema.properties || {})) {
@@ -1032,7 +1070,11 @@ function showEndpoint(path, method) {
   // Multipart / form / text / file bodies: their fields live outside #requestBody
   if (!document.getElementById('requestBody')) {
     const bs = document.getElementById('bodySection');
-    ['input', 'change'].forEach(t => bs?.addEventListener(t, () => { saveEndpointState(); _updateCodegenPreview(); }));
+    ['input', 'change'].forEach(t => bs?.addEventListener(t, e => {
+      markTcFieldTouched(e.target);
+      if (bs) updateObjCounters(bs);
+      saveEndpointState(); _updateCodegenPreview();
+    }));
   }
   document.querySelectorAll('#content .tc-prop-row--path .tc-prop-input input, #content .tc-prop-row--path .tc-prop-input select, #content .tc-prop-row--query .tc-prop-input input, #content .tc-prop-row--query .tc-prop-input select')
     .forEach(el => el.addEventListener('input', () => { saveEndpointState(); _updateCodegenPreview(); }));
@@ -1598,7 +1640,8 @@ function _validateRequiredFields(ep, json) {
     const pick = _pickBodyContent(ep.requestBody);
     req = (pick?.schema && resolveSchema(pick.schema, apiSpec.components)?.required) || [];
     for (const name of req) {
-      const el = mp.querySelector(`:scope > * [data-tc-field="${CSS.escape(name)}"], :scope [data-tc-field="${CSS.escape(name)}"]`);
+      /* the top-level card only: a nested field with the same name is not this one */
+      const el = mp.querySelector(`:scope > .tc-prop-row[data-tc-name="${CSS.escape(name)}"] [data-tc-field]`);
       if (!el) continue;
       const empty = el.type === 'file' ? !el.files.length : el.value === '';
       if (empty) {
@@ -1701,27 +1744,13 @@ function _buildRequestSnapshot(ep) {
       multipart = true;
       form = new FormData();
       if (mpContainer) {
-        /* Files — collect by data-tc-field */
-        for (const fileEl of mpContainer.querySelectorAll('input[type="file"]')) {
-          const fname = fileEl.dataset.tcField;
-          if (fname && fileEl.files.length) {
-            for (const file of fileEl.files) form.append(fname, file);
-          }
-        }
-        /* Remaining data — DOM traversal (binary is skipped) */
-        const data = buildJsonFromDom(resolveSchema(pick.schema, apiSpec.components), mpContainer);
-        for (const [k, v] of Object.entries(data)) {
-          form.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
-        }
+        collectFormFields(resolveSchema(pick.schema, apiSpec.components), mpContainer, (k, v) => form.append(k, v));
       }
     } else if (pick?.kind === 'urlencoded') {
       const usp = new URLSearchParams();
       if (mpContainer) {
-        const data = buildJsonFromDom(resolveSchema(pick.schema, apiSpec.components), mpContainer);
-        for (const [k, v] of Object.entries(data)) {
-          if (Array.isArray(v)) v.forEach(x => usp.append(k, String(x)));
-          else usp.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
-        }
+        collectFormFields(resolveSchema(pick.schema, apiSpec.components), mpContainer,
+          (k, v) => { if (!(v instanceof File)) usp.append(k, v); });
       }
       json = new RawBody(usp.toString(), pick.ct);
     } else if (pick?.kind === 'text') {

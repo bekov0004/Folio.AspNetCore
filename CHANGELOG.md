@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.0] - 2026-12-22
+
+### Fixed
+- Nested `multipart/form-data` bodies: a file inside an object or inside a list of objects (`IFormFile` in a nested model) was sent under its bare property name, so ASP.NET Core bound it as `null`. Fields are now sent with model-binding keys such as `cover.file` and `slides[0].file`
+- Text, number and boolean fields of `multipart/form-data` and `application/x-www-form-urlencoded` bodies were left out of the request unless they had a default value
+- Filled-in counters on object and list cards did not update in form (multipart / urlencoded) bodies
+
+### Changed
+- Nested objects in form bodies are sent as individual fields (`address.city=London`) instead of one JSON string (`address={"city":"London"}`), which is what ASP.NET Core `[FromForm]` binding expects
+- The sample app has an endpoint with files in a nested object and in a list (`POST /api/products/{id}/gallery`)
+
+---
+
 ## [1.5.0] - 2026-12-22
 
 ### Added

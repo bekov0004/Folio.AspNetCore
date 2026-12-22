@@ -322,3 +322,17 @@ public sealed record RequiresSchemes(params string[] Schemes);
 
 /* Marks an endpoint as deprecated in the spec */
 public sealed record DeprecatedEndpoint;
+
+/* Nested multipart/form-data: files inside an object and inside a list of objects */
+public sealed class ProductGalleryRequest
+{
+    [Required] public string Title { get; set; } = "";
+    public GallerySlide Cover { get; set; } = new();
+    public List<GallerySlide> Slides { get; set; } = [];
+}
+
+public sealed class GallerySlide
+{
+    public string? Caption { get; set; }
+    public Microsoft.AspNetCore.Http.IFormFile? File { get; set; }
+}

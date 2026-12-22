@@ -269,6 +269,18 @@ internal static class SampleEndpoints
             .WithDescription("multipart/form-data upload: a file plus text and boolean form fields.")
             .DisableAntiforgery();
 
+        g.MapPost("/{id:guid}/gallery", (Guid id, [FromForm] ProductGalleryRequest body) => TypedResults.Ok(new
+            {
+                productId = id,
+                body.Title,
+                cover = new { body.Cover.Caption, file = body.Cover.File?.FileName, size = body.Cover.File?.Length },
+                slides = body.Slides.Select(x => new { x.Caption, file = x.File?.FileName, size = x.File?.Length }),
+            }))
+            .WithName("UploadProductGallery")
+            .WithSummary("Upload gallery")
+            .WithDescription("Nested multipart/form-data: files inside an object (`cover.file`) and inside a list of objects (`slides[i].file`).")
+            .DisableAntiforgery();
+
         g.MapGet("/export", (ExportFormat format = ExportFormat.Csv, int count = 10) =>
             {
                 var items = Enumerable.Range(1, Math.Clamp(count, 1, 1000)).Select(i => DemoProduct(i)).ToList();
