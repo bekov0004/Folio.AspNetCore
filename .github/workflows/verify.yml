@@ -1,0 +1,137 @@
+# All checks of Folio, shared by pull requests (ci.yml) and releases (publish.yml).
+# The package is built once; every later job uses that file, and publish.yml publishes that file.
+name: Verify
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: Adds macOS and the update test
+        type: boolean
+        default: false
+    outputs:
+      sha256:
+        description: SHA-256 of the checked package
+        value: ${{ jobs.pack.outputs.sha256 }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  # On several systems, because the embedded file names once depended on the one that built the package
+  server:
+    name: Server tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.release && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            7.0.x
+            8.0.x
+            9.0.x
+            10.0.x
+            11.0.x
+      - run: dotnet test tests/Folio.AspNetCore.Tests -c Release
+
+  pack:
+    name: Build the package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      # Also compares the public API with the version in PackageValidationBaselineVersion
+      - run: dotnet pack src/Folio.AspNetCore/Folio.AspNetCore.csproj -c Release -o artifacts
+      - id: hash
+        run: echo "sha256=$(sha256sum artifacts/*.nupkg | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  # Installs the package into a clean app for every .NET version and runs the app
+  package:
+    name: Run the package (${{ matrix.os }})
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.release && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            7.0.x
+            8.0.x
+            9.0.x
+            10.0.x
+            11.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifacts
+      - run: node tests/package-smoke/run.mjs --package artifacts/*.nupkg
+
+  browser:
+    name: Browser tests
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifacts
+      - run: node tests/package-smoke/run.mjs --package artifacts/*.nupkg --tfm net10.0 --keep "$RUNNER_TEMP/new"
+      # 1.4.2 is the last earlier version that starts
+      - if: inputs.release
+        run: |
+          node tests/package-smoke/run.mjs --version 1.4.2 --tfm net10.0 --keep "$RUNNER_TEMP/old"
+          echo "FOLIO_OLD_APP=$RUNNER_TEMP/old/net10.0/out/App.dll" >> "$GITHUB_ENV"
+      - run: npm ci && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=result.tap
+        working-directory: tests/ui
+        env:
+          FOLIO_APP: ${{ runner.temp }}/new/net10.0/out/App.dll
+      # Tests marked "todo" do not fail the run, so list them where they are seen (tests/README.md)
+      - name: Known defects
+        if: always()
+        working-directory: tests/ui
+        run: |
+          failing=$(grep -E '^ *not ok .*# TODO' result.tap | sed -E 's/^ *not ok [0-9]+ - //' || true)
+          fixed=$(grep -E '^ *ok .*# TODO' result.tap | sed -E 's/^ *ok [0-9]+ - //' || true)
+          { echo "### Known defects that still fail"; echo "$failing" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=Known defects::$(echo "$failing" | grep -c .) tests of known defects still fail, see the run summary"
+          if [ -n "$fixed" ]; then echo "::error::These pass now, remove their todo: $fixed"; exit 1; fi

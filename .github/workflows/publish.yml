@@ -1,6 +1,9 @@
 # Publishes Folio.AspNetCore to nuget.org when a version tag is pushed:
-#   git tag v1.5.0 && git push origin v1.5.0
-# Runs only on tags, not on every push. Needs the NUGET_API_KEY repository secret.
+#   git tag v1.6.1 && git push origin v1.6.1
+# Nothing is published until the real package has been installed and run (verify.yml).
+#
+# Needs the NUGET_API_KEY repository secret. To approve each release by hand, add yourself as a
+# required reviewer: repository Settings > Environments > release.
 name: Publish to NuGet
 
 on:
@@ -8,44 +11,95 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write # to create the GitHub release
+  contents: read
 
 jobs:
-  publish:
+  release-notes:
+    name: Check the version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      # The newest SDK builds every target (net6.0 … net11.0); older reference packs come from NuGet.
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '11.0.x'
-
-      - name: Check the tag matches the project version
+      - name: The tag, the project version and the changelog agree
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Folio.AspNetCore/Folio.AspNetCore.csproj)
-          if [ "$tag" != "$version" ]; then
-            echo "::error::Tag v$tag does not match <Version>$version</Version> in Folio.AspNetCore.csproj"
-            exit 1
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Folio.AspNetCore/Folio.AspNetCore.csproj | tr -d '\r')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match <Version>$version</Version>"; exit 1
+          fi
+          if ! grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no dated section for $version"; exit 1
           fi
 
-      - name: Pack
-        run: dotnet pack src/Folio.AspNetCore/Folio.AspNetCore.csproj -c Release -o artifacts
+  verify:
+    needs: release-notes
+    uses: ./.github/workflows/verify.yml
+    with:
+      release: true
 
-      - name: Check the UI is embedded in every target
-        run: |
-          pkg=$(ls artifacts/Folio.AspNetCore.*.nupkg)
-          mkdir -p check && unzip -q "$pkg" -d check
-          for dll in check/lib/*/Folio.AspNetCore.dll; do
-            grep -q "Microsoft.Extensions.FileProviders.Embedded.Manifest.xml" "$dll" \
-              || { echo "::error::$dll has no embedded file manifest"; exit 1; }
-            echo "ok $dll"
-          done
-
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifacts
+      - name: This is the package that was checked
+        run: echo "${{ needs.verify.outputs.sha256 }}  $(ls artifacts/*.nupkg)" | sha256sum --check
       - name: Push to nuget.org
         run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+  # What users get: installs the published version from nuget.org and runs it
+  confirm:
+    name: Run the published package (${{ matrix.os }})
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            7.0.x
+            8.0.x
+            9.0.x
+            10.0.x
+            11.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Wait until nuget.org serves the version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for i in $(seq 60); do
+            curl -sf "https://api.nuget.org/v3-flatcontainer/folio.aspnetcore/index.json" | grep -q "\"$version\"" && exit 0
+            sleep 30
+          done
+          echo "::error::$version did not appear on nuget.org in 30 minutes"; exit 1
+      - run: node tests/package-smoke/run.mjs --version "${GITHUB_REF_NAME#v}"
+
+  github-release:
+    needs: confirm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifacts
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
