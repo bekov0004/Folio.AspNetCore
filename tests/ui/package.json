@@ -1,0 +1,8 @@
+{
+  "name": "folio-ui-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests of the UI inside a real app. Uses the installed Google Chrome.",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "playwright-core": "1.66.1" }
+}

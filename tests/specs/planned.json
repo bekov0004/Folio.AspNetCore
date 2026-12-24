@@ -1,0 +1,14 @@
+{
+  "openapi": "3.0.1",
+  "info": { "title": "Planned", "version": "1" },
+  "components": {
+    "parameters": { "Page": { "name": "page", "in": "query", "schema": { "type": "integer" } } },
+    "requestBodies": { "Item": { "content": { "application/json": { "schema": { "type": "object", "properties": { "a": { "type": "string" } } } } } } }
+  },
+  "paths": {
+    "/path-level/{id}": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }], "get": { "responses": { "200": { "description": "OK" } } } },
+    "/ref-parameter": { "get": { "parameters": [{ "$ref": "#/components/parameters/Page" }], "responses": { "200": { "description": "OK" } } } },
+    "/ref-body": { "post": { "requestBody": { "$ref": "#/components/requestBodies/Item" }, "responses": { "200": { "description": "OK" } } } },
+    "/form": { "post": { "requestBody": { "content": { "multipart/form-data": { "schema": { "type": "object", "properties": { "title": { "type": "string" } } } } } }, "responses": { "200": { "description": "OK" } } } }
+  }
+}
