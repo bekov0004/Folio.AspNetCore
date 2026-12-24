@@ -123,9 +123,7 @@ function resolveSchema(schema, components, visited = new Set()) {
 }
 
 /* ── Helpers ── */
-function esc(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+const esc = s => escapeHtml(s);
 
 const SCHEMA_VIEW_KEY = 'folio_schema_view';
 function getSchemaView() { return localStorage.getItem(SCHEMA_VIEW_KEY) === 'table' ? 'table' : 'schema'; }
@@ -469,7 +467,7 @@ function showSchemaModal() {
   const method = currentEndpointKey.split(' ')[0];
   const path   = currentEndpointKey.split(' ').slice(1).join(' ');
   document.getElementById('schemaModalTitle').innerHTML =
-    `<span class="method-badge method-${method.toLowerCase()}">${esc(method)}</span><span class="sch-path">${esc(path)}</span>`;
+    `<span class="method-badge method-${esc(method.toLowerCase())}">${esc(method)}</span><span class="sch-path">${esc(path)}</span>`;
   _syncViewSegs();
   _renderEndpointSchemaBody();
   document.getElementById('schemaModal').classList.add('active');

@@ -290,6 +290,28 @@ app.UseFolio(options => options.SpecUrl = "/openapi/v1.json");
 }
 ```
 
+## Content Security Policy
+
+Folio sends its own page with a `Content-Security-Policy` that only allows Folio's scripts, so text from an OpenAPI document cannot run code. It covers the Folio page only, not the rest of your app, and does not limit which servers "Try it out" can call.
+
+If your app does not set a policy, there is nothing to do. If it does, a policy already present on the response is kept and Folio does not add its own. A strict one such as `script-src 'self'` stops Folio from starting, because the page contains one inline configuration script and inline styles. Leave Folio's path out of your policy, and Folio's own applies there:
+
+```csharp
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/folio"),
+    branch => branch.Use((context, next) =>
+    {
+        context.Response.Headers["Content-Security-Policy"] = "default-src 'self'";
+        return next(context);
+    }));
+
+app.UseFolio();
+```
+
+- Do not add `'unsafe-inline'` to `script-src` for Folio: it removes this protection.
+- A policy added by a reverse proxy (nginx, a CDN) applies on top of Folio's, so exclude the path there too.
+- Scripts that your app or a proxy inserts into the Folio page are blocked if they are inline or come from another site.
+
 ## How it works
 
 The UI (HTML/CSS/JS) is embedded into the package assembly as embedded
@@ -310,6 +332,6 @@ nothing is pulled in from an external source at build time.
 - ASP.NET Core on .NET 6, 7, 8, 9, 10 or 11.
 - OpenAPI 3.0, 3.1 and 3.2 documents (ASP.NET Core 10 writes 3.1, ASP.NET Core 11 writes 3.2).
 - No internet connection required at all: fonts, Tailwind CSS, marked.js,
-  and flatpickr are all bundled locally and embedded into the package
+  DOMPurify, and flatpickr are all bundled locally and embedded into the package
   assembly along with the rest of the UI — zero external requests, both at
   build time and in the user's browser.

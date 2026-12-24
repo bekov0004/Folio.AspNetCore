@@ -56,7 +56,7 @@ function _tcPrimRow(isch, value) {
   const type = isch?.type || 'string';
   let ctrl = '';
   if (isch?.enum) {
-    ctrl = `<select class="${BODY_INPUT_CLS}">${isch.enum.map(o => `<option value="${o}" ${String(o)===String(value??isch.enum[0])?'selected':''}>${o}</option>`).join('')}</select>`;
+    ctrl = `<select class="${BODY_INPUT_CLS}">${isch.enum.map(o => `<option value="${escapeHtml(o)}" ${String(o)===String(value??isch.enum[0])?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`;
   } else if (type === 'boolean') {
     ctrl = `<select class="${BODY_INPUT_CLS}">
       <option value="true"  ${value===true||value==='true' ?'selected':''}>true</option>
@@ -65,9 +65,9 @@ function _tcPrimRow(isch, value) {
   } else if (type === 'integer' || type === 'number') {
     ctrl = `<input type="number" value="${escapeHtml(value??'')}" class="${BODY_INPUT_CLS}">`;
   } else {
-    ctrl = `<input type="text" value="${escapeHtml(value??'')}" placeholder="${type}" class="${BODY_INPUT_CLS}">`;
+    ctrl = `<input type="text" value="${escapeHtml(value??'')}" placeholder="${escapeHtml(type)}" class="${BODY_INPUT_CLS}">`;
   }
-  return `<div class="tc-prim-item">${ctrl}<button type="button" class="tc-prim-remove" onclick="tcPrimArrRemove(this)">×</button></div>`;
+  return `<div class="tc-prim-item">${ctrl}<button type="button" class="tc-prim-remove" data-click="tcPrimArrRemove">×</button></div>`;
 }
 
 /* ── Object array item (inline cards) ── */
@@ -79,11 +79,11 @@ function _tcObjItem(itemSchema, initValues, idx, depth = 0) {
     .join('');
   return `
     <div class="tc-arr-item tc-collapsed">
-      <div class="tc-arr-item-hd" onclick="tcToggleArrItem(this)">
+      <div class="tc-arr-item-hd" data-click="tcToggleArrItem">
         <svg class="tc-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>
         <span class="tc-arr-item-label">Item ${idx}</span>
         <span class="tc-obj-counter" style="margin-left:auto;margin-right:4px;"></span>
-        <button type="button" class="tc-arr-item-remove" onclick="event.stopPropagation();tcArrRemove(this)">×</button>
+        <button type="button" class="tc-arr-item-remove" data-click="tcArrRemove">×</button>
       </div>
       <div class="tc-arr-item-body">${childCards}</div>
     </div>`;
@@ -94,23 +94,25 @@ function _tcObjItem(itemSchema, initValues, idx, depth = 0) {
    ══════════════════════════════════════════ */
 function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
   const type      = schema.type || (schema.properties ? 'object' : schema.items ? 'array' : '');
-  const typeLabel = _tcType(schema);
+  const typeLabel = escapeHtml(_tcType(schema));
+  const nameHtml  = escapeHtml(name);
+  const descHtml  = schema.description ? escapeHtml(schema.description) : '';
 
   /* Property Row — for primitives */
   /* Whether the key was in the JSON the cards were built from, so an empty field can round-trip
      ("" stays "", null stays null, a missing key stays missing) */
   const tcInit = initValue === undefined ? 'absent' : initValue === null ? 'null' : 'present';
   const leaf = (ctrl) => `
-    <div class="tc-prop-row" data-tc-name="${name}" data-tc-init="${tcInit}">
+    <div class="tc-prop-row" data-tc-name="${nameHtml}" data-tc-init="${tcInit}">
       <div class="tc-prop-meta">
-        <div class="tc-prop-name" data-tooltip="${name}">${name}${isRequired ? '<span class="tc-prop-req" data-tooltip="Required field">*</span>' : ''}</div>
+        <div class="tc-prop-name" data-tooltip="${nameHtml}">${nameHtml}${isRequired ? '<span class="tc-prop-req" data-tooltip="Required field">*</span>' : ''}</div>
         <div class="tc-prop-info">
-          <span class="tc-prop-type">${typeLabel}${schema.format ? ' ('+schema.format+')' : ''}${schema.nullable ? ' | null' : ''}</span>
+          <span class="tc-prop-type">${typeLabel}${schema.format ? ' ('+escapeHtml(schema.format)+')' : ''}${schema.nullable ? ' | null' : ''}</span>
         </div>
       </div>
       <div class="tc-prop-input">
         ${ctrl}
-        ${schema.description ? `<p class="tc-prop-desc">${schema.description}</p>` : ''}
+        ${descHtml ? `<p class="tc-prop-desc">${descHtml}</p>` : ''}
       </div>
     </div>`;
 
@@ -119,13 +121,13 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
     const allowEmpty = schema.nullable || !isRequired;
     const cur   = initValue === null && allowEmpty ? '' : (initValue ?? schema.enum[0] ?? '');
     const empty = allowEmpty ? `<option value="" ${cur === '' ? 'selected' : ''}>${schema.nullable ? 'null' : '—'}</option>` : '';
-    return leaf(`<select data-tc-field="${name}" class="${BODY_INPUT_CLS}">${empty}${schema.enum.map(o => `<option value="${escapeHtml(o)}" ${String(o)===String(cur)?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`);
+    return leaf(`<select data-tc-field="${nameHtml}" class="${BODY_INPUT_CLS}">${empty}${schema.enum.map(o => `<option value="${escapeHtml(o)}" ${String(o)===String(cur)?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`);
   }
 
   /* ─ Boolean ─ */
   if (type === 'boolean') {
     const cur = String(initValue ?? 'false');
-    return leaf(`<select data-tc-field="${name}" class="${BODY_INPUT_CLS}">
+    return leaf(`<select data-tc-field="${nameHtml}" class="${BODY_INPUT_CLS}">
       <option value="true"  ${cur==='true' ?'selected':''}>true</option>
       <option value="false" ${cur==='false'?'selected':''}>false</option>
     </select>`);
@@ -133,12 +135,12 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
 
   /* ─ Binary file ─ */
   if (_isBinary(schema)) {
-    return leaf(`<input type="file" data-tc-field="${name}" class="tc-input">`);
+    return leaf(`<input type="file" data-tc-field="${nameHtml}" class="tc-input">`);
   }
 
   /* ─ Number / Integer ─ */
   if (type === 'integer' || type === 'number') {
-    return leaf(`<input type="number" data-tc-field="${name}" value="${escapeHtml(initValue??schema.default??'')}" placeholder="${type}" class="${BODY_INPUT_CLS}">`);
+    return leaf(`<input type="number" data-tc-field="${nameHtml}" value="${escapeHtml(initValue??schema.default??'')}" placeholder="${type}" class="${BODY_INPUT_CLS}">`);
   }
 
   /* ─ String (format-aware) ─ */
@@ -146,20 +148,20 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
     const cur = escapeHtml(String(initValue ?? schema.default ?? ''));
     const f   = schema.format;
     let ctrl = '';
-    if      (f === 'date-time') ctrl = `<input type="datetime-local" data-tc-field="${name}" value="${cur ? cur.slice(0,16) : ''}" class="${BODY_INPUT_CLS}">`;
-    else if (f === 'date')      ctrl = `<input type="date"           data-tc-field="${name}" value="${cur}" class="${BODY_INPUT_CLS}">`;
-    else if (f === 'time')      ctrl = `<input type="time"           data-tc-field="${name}" value="${cur}" class="${BODY_INPUT_CLS}">`;
-    else if (f === 'email')     ctrl = `<input type="email"          data-tc-field="${name}" value="${cur}" placeholder="user@example.com" class="${BODY_INPUT_CLS}">`;
-    else if (f === 'uri')       ctrl = `<input type="url"            data-tc-field="${name}" value="${cur}" placeholder="https://" class="${BODY_INPUT_CLS}">`;
-    else if (f === 'password')  ctrl = `<input type="password"       data-tc-field="${name}" value="${cur}" placeholder="••••••••" class="${BODY_INPUT_CLS}">`;
-    else if (f === 'uuid')      ctrl = `<input type="text"           data-tc-field="${name}" value="${cur}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" class="${BODY_INPUT_CLS}">`;
-    else                        ctrl = `<input type="text"           data-tc-field="${name}" value="${cur}" placeholder="${f||'string'}" class="${BODY_INPUT_CLS}">`;
+    if      (f === 'date-time') ctrl = `<input type="datetime-local" data-tc-field="${nameHtml}" value="${cur ? cur.slice(0,16) : ''}" class="${BODY_INPUT_CLS}">`;
+    else if (f === 'date')      ctrl = `<input type="date"           data-tc-field="${nameHtml}" value="${cur}" class="${BODY_INPUT_CLS}">`;
+    else if (f === 'time')      ctrl = `<input type="time"           data-tc-field="${nameHtml}" value="${cur}" class="${BODY_INPUT_CLS}">`;
+    else if (f === 'email')     ctrl = `<input type="email"          data-tc-field="${nameHtml}" value="${cur}" placeholder="user@example.com" class="${BODY_INPUT_CLS}">`;
+    else if (f === 'uri')       ctrl = `<input type="url"            data-tc-field="${nameHtml}" value="${cur}" placeholder="https://" class="${BODY_INPUT_CLS}">`;
+    else if (f === 'password')  ctrl = `<input type="password"       data-tc-field="${nameHtml}" value="${cur}" placeholder="••••••••" class="${BODY_INPUT_CLS}">`;
+    else if (f === 'uuid')      ctrl = `<input type="text"           data-tc-field="${nameHtml}" value="${cur}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" class="${BODY_INPUT_CLS}">`;
+    else                        ctrl = `<input type="text"           data-tc-field="${nameHtml}" value="${cur}" placeholder="${escapeHtml(f || 'string')}" class="${BODY_INPUT_CLS}">`;
     return leaf(ctrl);
   }
 
   /* ─ File array ─ */
   if (type === 'array' && _isBinary(schema.items)) {
-    return leaf(`<input type="file" data-tc-field="${name}" multiple class="tc-input">`);
+    return leaf(`<input type="file" data-tc-field="${nameHtml}" multiple class="tc-input">`);
   }
 
   /* ─ Primitive array ─ */
@@ -168,9 +170,9 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
     const initArr = Array.isArray(initValue) ? initValue : (initValue !== undefined ? [initValue] : ['']);
     const rows    = initArr.map(v => _tcPrimRow(isch, v)).join('');
     return leaf(`
-      <div class="tc-prim-arr" data-item-schema='${JSON.stringify(isch).replace(/'/g,"&#39;")}'>
+      <div class="tc-prim-arr" data-item-schema="${escapeHtml(JSON.stringify(isch))}">
         <div class="tc-prim-arr-items">${rows}</div>
-        <button type="button" class="tc-arr-add" onclick="tcPrimArrAdd(this)">+ Add</button>
+        <button type="button" class="tc-arr-add" data-click="tcPrimArrAdd">+ Add</button>
       </div>`);
   }
 
@@ -179,25 +181,25 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
     const initArr = Array.isArray(initValue) ? initValue : [];
     const items   = initArr.map((v, i) => _tcObjItem(schema.items, v, i + 1, depth + 1)).join('');
     return `
-      <div class="tc-card tc-card--arr-obj tc-collapsed" data-tc-name="${name}" data-item-schema='${JSON.stringify(schema.items).replace(/'/g,"&#39;")}' data-depth="${depth % 5}">
-        <div class="tc-arr-hd" onclick="tcToggleArr(this)">
+      <div class="tc-card tc-card--arr-obj tc-collapsed" data-tc-name="${nameHtml}" data-item-schema="${escapeHtml(JSON.stringify(schema.items))}" data-depth="${depth % 5}">
+        <div class="tc-arr-hd" data-click="tcToggleArr">
           <svg class="tc-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>
-          <div class="tc-prop-name">${name}${isRequired ? '<span class="tc-prop-req">*</span>' : ''}</div>
+          <div class="tc-prop-name">${nameHtml}${isRequired ? '<span class="tc-prop-req">*</span>' : ''}</div>
           <div class="tc-prop-info">
             <span class="tc-prop-type">${typeLabel}</span>
           </div>
           <span class="tc-arr-counter tc-obj-counter"></span>
         </div>
-        ${schema.description ? `<p class="tc-prop-desc" style="padding:4px 14px 0;">${schema.description}</p>` : ''}
+        ${descHtml ? `<p class="tc-prop-desc" style="padding:4px 14px 0;">${descHtml}</p>` : ''}
         <div class="tc-arr-items">${items}</div>
-        <button type="button" class="tc-arr-add" onclick="tcArrAdd(this)">+ Add item</button>
+        <button type="button" class="tc-arr-add" data-click="tcArrAdd">+ Add item</button>
       </div>`;
   }
 
   /* ─ Array without schema (textarea fallback) ─ */
   if (type === 'array') {
     const cur = initValue !== undefined ? (typeof initValue === 'string' ? initValue : safeJsonStringify(initValue)) : '[]';
-    return leaf(`<textarea data-tc-field="${name}" class="${BODY_INPUT_CLS}" rows="3" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" spellcheck="false" placeholder="[...]">${escapeHtml(cur)}</textarea>`);
+    return leaf(`<textarea data-tc-field="${nameHtml}" class="${BODY_INPUT_CLS}" rows="3" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" spellcheck="false" placeholder="[...]">${escapeHtml(cur)}</textarea>`);
   }
 
   /* ─ Object with known fields (inline collapsible) ─ */
@@ -208,16 +210,16 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
       .map(([n, p]) => renderTypeCard(n, p, childReq.includes(n), initObj[n], depth + 1))
       .join('');
     return `
-      <div class="tc-card tc-card--object tc-collapsed" data-tc-name="${name}" data-depth="${depth % 5}">
-        <button type="button" class="tc-obj-hd" onclick="tcToggleObj(this)">
+      <div class="tc-card tc-card--object tc-collapsed" data-tc-name="${nameHtml}" data-depth="${depth % 5}">
+        <button type="button" class="tc-obj-hd" data-click="tcToggleObj">
           <svg class="tc-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>
-          <div class="tc-prop-name">${name}${isRequired ? '<span class="tc-prop-req">*</span>' : ''}</div>
+          <div class="tc-prop-name">${nameHtml}${isRequired ? '<span class="tc-prop-req">*</span>' : ''}</div>
           <div class="tc-prop-info">
             <span class="tc-prop-type">${typeLabel}</span>
           </div>
           <span class="tc-obj-counter"></span>
         </button>
-        ${schema.description ? `<p class="tc-prop-desc" style="padding:4px 14px 0;">${schema.description}</p>` : ''}
+        ${descHtml ? `<p class="tc-prop-desc" style="padding:4px 14px 0;">${descHtml}</p>` : ''}
         <div class="tc-obj-body">${childCards}</div>
       </div>`;
   }
@@ -225,7 +227,7 @@ function renderTypeCard(name, schema, isRequired, initValue, depth = 0) {
   /* ─ Object without schema (textarea fallback) ─ */
   {
     const cur = initValue !== undefined ? (typeof initValue === 'string' ? initValue : safeJsonStringify(initValue)) : '{}';
-    return leaf(`<textarea data-tc-field="${name}" class="${BODY_INPUT_CLS}" rows="3" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" spellcheck="false" placeholder="{...}">${escapeHtml(cur)}</textarea>`);
+    return leaf(`<textarea data-tc-field="${nameHtml}" class="${BODY_INPUT_CLS}" rows="3" style="font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;" spellcheck="false" placeholder="{...}">${escapeHtml(cur)}</textarea>`);
   }
 }
 
@@ -310,14 +312,14 @@ function _tcVal(schema, name, containerEl) {
 
   /* Object with fields → recurse into .tc-obj-body */
   if ((type === 'object' || schema.properties) && schema.properties && Object.keys(schema.properties).length) {
-    const body = containerEl.querySelector(`:scope > .tc-card--object[data-tc-name="${name}"] > .tc-obj-body`);
+    const body = containerEl.querySelector(`:scope > .tc-card--object[data-tc-name="${CSS.escape(name)}"] > .tc-obj-body`);
     if (!body) return undefined;
     return buildJsonFromDom(schema, body);
   }
 
   /* Array of objects → iterate over .tc-arr-item */
   if (type === 'array' && schema.items?.properties && Object.keys(schema.items.properties).length) {
-    const card = containerEl.querySelector(`:scope > .tc-card--arr-obj[data-tc-name="${name}"]`);
+    const card = containerEl.querySelector(`:scope > .tc-card--arr-obj[data-tc-name="${CSS.escape(name)}"]`);
     if (!card) return undefined;
     const result = [];
     for (const body of card.querySelectorAll(':scope > .tc-arr-items > .tc-arr-item > .tc-arr-item-body')) {
@@ -331,7 +333,7 @@ function _tcVal(schema, name, containerEl) {
 
   /* Primitive array */
   if (type === 'array' && _isPrimArray(schema.items)) {
-    const card = containerEl.querySelector(`:scope > [data-tc-name="${name}"]`);
+    const card = containerEl.querySelector(`:scope > [data-tc-name="${CSS.escape(name)}"]`);
     if (!card) return undefined;
     const it   = schema.items.type;
     const vals = Array.from(card.querySelectorAll('.tc-prim-arr-items > .tc-prim-item input, .tc-prim-arr-items > .tc-prim-item select'))
@@ -345,7 +347,7 @@ function _tcVal(schema, name, containerEl) {
   }
 
   /* Leaf / fallback → look for [data-tc-field] inside the card */
-  const card = containerEl.querySelector(`:scope > [data-tc-name="${name}"]`);
+  const card = containerEl.querySelector(`:scope > [data-tc-name="${CSS.escape(name)}"]`);
   if (!card) return undefined;
   const el = card.querySelector('[data-tc-field]');
   if (!el) return undefined;
@@ -388,17 +390,17 @@ function collectFormFields(schema, containerEl, append, prefix = '') {
     const type = prop.type || (prop.properties ? 'object' : prop.items ? 'array' : '');
 
     if ((type === 'object' || prop.properties) && prop.properties && Object.keys(prop.properties).length) {
-      const body = containerEl.querySelector(`:scope > .tc-card--object[data-tc-name="${name}"] > .tc-obj-body`);
+      const body = containerEl.querySelector(`:scope > .tc-card--object[data-tc-name="${CSS.escape(name)}"] > .tc-obj-body`);
       if (body) collectFormFields(prop, body, append, key + '.');
       continue;
     }
     if (type === 'array' && prop.items?.properties && Object.keys(prop.items.properties).length) {
-      const card = containerEl.querySelector(`:scope > .tc-card--arr-obj[data-tc-name="${name}"]`);
+      const card = containerEl.querySelector(`:scope > .tc-card--arr-obj[data-tc-name="${CSS.escape(name)}"]`);
       card?.querySelectorAll(':scope > .tc-arr-items > .tc-arr-item > .tc-arr-item-body')
         .forEach((body, i) => collectFormFields(prop.items, body, append, `${key}[${i}].`));
       continue;
     }
-    const card = containerEl.querySelector(`:scope > [data-tc-name="${name}"]`);
+    const card = containerEl.querySelector(`:scope > [data-tc-name="${CSS.escape(name)}"]`);
     if (!card) continue;
     if (_isBinary(prop) || (type === 'array' && _isBinary(prop.items))) {
       for (const file of card.querySelector('input[type="file"]')?.files || []) append(key, file);
@@ -652,7 +654,7 @@ function generateExampleFromSchema(schema, components, visited = new Set()) {
  * (used for path / query / header)
  */
 function renderParamCard(param, value = '') {
-  const id   = paramId(param.name, param.in);
+  const id   = escapeHtml(paramId(param.name, param.in));
   const sch  = resolveSchema(param.schema || {}, apiSpec?.components);
   const req  = param.required;
   const type = sch.type || 'string';
@@ -689,7 +691,7 @@ function renderParamCard(param, value = '') {
   }
 
   return `
-    <div class="tc-prop-row tc-prop-row--${param.in}">
+    <div class="tc-prop-row tc-prop-row--${escapeHtml(param.in)}">
       <div class="tc-prop-meta">
         <div class="tc-prop-name" data-tooltip="${escapeHtml(param.name)}">${escapeHtml(param.name)}${req ? '<span class="tc-prop-req" data-tooltip="Required parameter">*</span>' : ''}</div>
         <div class="tc-prop-info">
@@ -789,7 +791,7 @@ function flashCopied(btn, text) {
     clearTimeout(btn._copyT);
     btn._copyT = setTimeout(() => {
       btn.classList.remove('is-ok');
-      btn.innerHTML = `${ICON_COPY}<span>${btn.dataset.label || 'Copy'}</span>`;
+      btn.innerHTML = `${ICON_COPY}<span>${escapeHtml(btn.dataset.label || 'Copy')}</span>`;
     }, 1800);
   };
   const fallback = () => {
@@ -1047,7 +1049,7 @@ function showEndpoint(path, method) {
     <div class="endpoint-card">
       <div class="endpoint-header">
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;${ep.summary || ep.description || rolesHtml ? 'margin-bottom:8px;' : ''}min-width:0;">
-          <span class="method-badge method-${method.toLowerCase()}" style="font-size:12px;padding:4px 12px;flex-shrink:0;">${method}</span>
+          <span class="method-badge method-${escapeHtml(method.toLowerCase())}" style="font-size:12px;padding:4px 12px;flex-shrink:0;">${escapeHtml(method)}</span>
           <h2 style="flex:1;"${ep.deprecated ? ' class="is-deprecated"' : ''}>${escapeHtml(path)}</h2>
           ${ep.deprecated ? '<span class="ep-deprecated">Deprecated</span>' : ''}
         </div>

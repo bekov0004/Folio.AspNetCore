@@ -71,7 +71,7 @@ function initTcSelect(el) {
   btn.className = 'tc-select-btn';
   btn.setAttribute('aria-haspopup', 'listbox');
   btn.innerHTML = `
-    <span class="tc-select-label">${curLabel}</span>
+    <span class="tc-select-label">${escapeHtml(curLabel)}</span>
     <svg class="tc-select-chevron" viewBox="0 0 24 24" fill="none"
          stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
       <polyline points="6 9 12 15 18 9"/>
@@ -86,7 +86,7 @@ function initTcSelect(el) {
     li.className = 'tc-select-opt' + (opt.value === el.value ? ' tc-selected' : '');
     li.setAttribute('role', 'option');
     li.dataset.value = opt.value;
-    li.innerHTML = `<span class="tc-opt-dot"></span><span>${opt.text}</span>`;
+    li.innerHTML = `<span class="tc-opt-dot"></span><span>${escapeHtml(opt.text)}</span>`;
 
     /* On click, not mousedown: mousedown fires before the browser
        determines the target of the following click by cursor coordinates. If we

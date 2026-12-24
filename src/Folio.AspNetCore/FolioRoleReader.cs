@@ -1,5 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
 namespace Folio.AspNetCore;
@@ -24,7 +27,9 @@ internal static class FolioRoleReader
     /// <c>"GET /products/{productId}"</c>) to the distinct role names
     /// required for that endpoint. Endpoints with no role requirement are
     /// omitted entirely — the map only ever contains endpoints that
-    /// actually restrict access by role today.
+    /// actually restrict access by role today. Endpoints hidden from the
+    /// API description are omitted too: the documentation must not reveal
+    /// that they exist.
     /// </summary>
     public static Dictionary<string, string[]> BuildRoleMap(IEnumerable<EndpointDataSource> dataSources)
     {
@@ -34,7 +39,7 @@ internal static class FolioRoleReader
         {
             foreach (var endpoint in dataSource.Endpoints)
             {
-                if (endpoint is not RouteEndpoint routeEndpoint)
+                if (endpoint is not RouteEndpoint routeEndpoint || !IsDescribed(endpoint.Metadata))
                 {
                     continue;
                 }
@@ -68,5 +73,20 @@ internal static class FolioRoleReader
         }
 
         return map;
+    }
+
+    /// <summary>
+    /// The rules OpenAPI generators follow: <c>ExcludeFromDescription()</c> for minimal APIs; for
+    /// controllers, the data ApiExplorer attaches to every action that is visible to it.
+    /// </summary>
+    private static bool IsDescribed(EndpointMetadataCollection metadata)
+    {
+        if (metadata.GetMetadata<IExcludeFromDescriptionMetadata>()?.ExcludeFromDescription == true)
+        {
+            return false;
+        }
+
+        var action = metadata.GetMetadata<ActionDescriptor>();
+        return action is null || action.Properties.ContainsKey(typeof(ApiDescriptionActionData));
     }
 }
