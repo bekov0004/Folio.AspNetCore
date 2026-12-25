@@ -21,6 +21,26 @@ namespace Folio.AspNetCore.Tests;
 /// </summary>
 public class RoleMapTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ShowRoles_turns_api_roles_on_and_off(bool showRoles)
+    {
+        await using var app = await TestApp.StartAsync(a =>
+        {
+            a.UseFolio(o => o.ShowRoles = showRoles);
+            a.UseFolio(o => o.RoutePrefix = "other"); // keeps its own setting
+            a.MapGet("/secured", () => "x").RequireAuthorization(new AuthorizeAttribute { Roles = "Admin" });
+        }, b => { b.Services.AddAuthentication(); b.Services.AddAuthorization(); });
+
+        var roles = await app.GetAsync("/folio/api/roles");
+        const string expected = "{\"GET /secured\":[\"Admin\"]}";
+        Assert.Equal(showRoles ? HttpStatusCode.OK : HttpStatusCode.NotFound, roles.StatusCode);
+        Assert.Equal(showRoles ? expected : "", await roles.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, (await app.GetAsync("/folio/")).StatusCode);
+        Assert.Equal(expected, await (await app.GetAsync("/other/api/roles")).Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task Handlers_that_OpenAPI_cannot_describe_are_left_out()
     {

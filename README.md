@@ -196,7 +196,7 @@ against the spec's security schemes (`apiKey`, HTTP Bearer/Basic).
 | `AuthorizationPolicy`| `null`                | Name of an ASP.NET Core authorization policy the UI is gated behind. See [Authorization](#authorization). |
 | `LogoutUrl`          | `null`                | Shows a "Log out" button in the header, pointing here. Hidden if unset. |
 | `ShowTryItOut`       | `true`                | Shows the "Send request" button that executes real requests against your API. |
-| `ShowRoles`          | `true`                | Shows the role badges/popover read from your endpoints' own `[Authorize(Roles = "...")]`. Only a label: your app decides who gets in. |
+| `ShowRoles`          | `true`                | Shows the role badges/popover read from your endpoints' own `[Authorize(Roles = "...")]`. Only a label: your app decides who gets in. When `false`, the `api/roles` address under the Folio path is turned off too. |
 | `ShowCodeGenerator`  | `true`                | Shows the multi-language code generator (cURL/JS/Python/C#/Go/PowerShell) in the request panel. |
 | `ShowSchema`         | `true`                | Shows the Schema button for viewing a model's JSON schema. |
 | `ShowHome`           | `true`                | Shows the "Home" button (returns to the welcome screen). |

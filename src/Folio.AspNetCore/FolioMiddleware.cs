@@ -33,6 +33,7 @@ public sealed class FolioMiddleware
     private readonly byte[] _indexHtmlBytes;
     private readonly string _contentSecurityPolicy;
     private readonly string _specUrl;
+    private readonly bool _showRoles;
     private readonly string? _authorizationPolicy;
     private readonly string? _authenticationScheme;
     private readonly PathString? _folioAuthLoginPath;
@@ -83,6 +84,7 @@ public sealed class FolioMiddleware
 
         (_indexHtmlBytes, _contentSecurityPolicy) = BuildIndexHtml(fileProvider, options, logoutUrl);
         _specUrl = options.SpecUrl;
+        _showRoles = options.ShowRoles;
         _authorizationPolicy = authorizationPolicy;
         _authenticationScheme = authenticationScheme;
 
@@ -124,7 +126,7 @@ public sealed class FolioMiddleware
             return;
         }
 
-        if (remaining == "/api/roles")
+        if (_showRoles && remaining == "/api/roles")
         {
             await WriteRolesJsonAsync(httpContext, _specUrl);
             return;
