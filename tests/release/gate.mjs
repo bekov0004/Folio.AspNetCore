@@ -33,7 +33,8 @@ export function checkSettings({ environment, branches, keyOutside }) {
   if (!environment) errors.push('The environment "release" does not exist');
   else {
     if (!reviewers.length) errors.push('The environment "release" has no required reviewers');
-    if (environment.can_admins_bypass) errors.push('Administrators can skip the approval in the environment "release"');
+    // Anything but a clear "no", a missing answer too, counts as "yes"
+    if (environment.can_admins_bypass !== false) errors.push('Administrators can skip the approval in the environment "release"');
     const names = (branches?.branch_policies || []).map(b => `${b.type || 'branch'} ${b.name}`);
     if (!environment.deployment_branch_policy?.custom_branch_policies || names.join() !== 'branch main') {
       errors.push(`The environment "release" must allow the branch main and nothing else (now: ${names.join(', ') || 'no rule'})`);

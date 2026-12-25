@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { checkSettings, checkTag } from './gate.mjs';
 import { compare, isListed } from './published.mjs';
 
@@ -72,7 +73,41 @@ describe('the GitHub settings', () => {
     refuses(s => { s.environment.protection_rules = []; }, /no required reviewers/);
     refuses(s => { s.environment.protection_rules[0].reviewers = []; }, /no required reviewers/);
   });
-  test('that let administrators skip the approval are refused', () => refuses(s => { s.environment.can_admins_bypass = true; }, /skip the approval/));
+  test('are accepted only when administrators certainly cannot skip the approval', () => {
+    for (const value of [true, null, undefined, 0, '', 'false']) refuses(s => { s.environment.can_admins_bypass = value; }, /skip the approval/);
+    refuses(s => { delete s.environment.can_admins_bypass; }, /skip the approval/);
+    const s = good();
+    s.environment.can_admins_bypass = false;
+    checkSettings(s);
+  });
+  test('that cannot be read are refused', async () => {
+    let reply;
+    const server = http.createServer((req, res) => reply(req, res));
+    await new Promise(done => server.listen(0, '127.0.0.1', done));
+    const gate = () => new Promise(done => execFile(process.execPath, [fileURLToPath(new URL('gate.mjs', import.meta.url)), '--tag', 'v0.0.0'], {
+      env: { ...process.env, GITHUB_API_URL: `http://127.0.0.1:${server.address().port}`, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 'x', GITHUB_REF: 'refs/heads/main', KEY_OUTSIDE: 'false' },
+    }, (error, stdout, stderr) => done({ code: error?.code ?? 0, stdout, stderr })));
+    try {
+      // Good settings get past this check and stop at the tag, so the refusals below are about the settings
+      reply = (req, res) => res.end(JSON.stringify(req.url.endsWith('policies') ? good().branches : good().environment));
+      assert.match((await gate()).stderr, /There is no tag v0\.0\.0/);
+
+      for (const [answer, message] of [
+        [(_, res) => { res.statusCode = 403; res.end('{}'); }, /GitHub returned 403/],
+        [(_, res) => { res.statusCode = 500; res.end('{}'); }, /GitHub returned 500/],
+        [(_, res) => { res.statusCode = 404; res.end('{}'); }, /does not exist/],
+        [(_, res) => res.end('not json'), /not valid JSON/],
+        [(_, res) => res.end('{}'), /skip the approval/],
+        [(_, res) => res.destroy(), /fetch failed/],
+      ]) {
+        reply = answer;
+        const { code, stdout, stderr } = await gate();
+        assert.equal(code, 1);
+        assert.equal(stdout, '');
+        assert.match(stderr, message);
+      }
+    } finally { server.close(); }
+  });
   test('that let anything but main in are refused', () => {
     refuses(s => { s.environment.deployment_branch_policy = null; s.branches = null; }, /nothing else/);
     refuses(s => { s.branches.branch_policies.push({ name: 'v*', type: 'tag' }); }, /tag v\*/);
