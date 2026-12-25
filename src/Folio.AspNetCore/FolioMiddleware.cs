@@ -32,6 +32,7 @@ public sealed class FolioMiddleware
     private readonly StaticFileMiddleware _staticFileMiddleware;
     private readonly byte[] _indexHtmlBytes;
     private readonly string _contentSecurityPolicy;
+    private readonly string _specUrl;
     private readonly string? _authorizationPolicy;
     private readonly string? _authenticationScheme;
     private readonly PathString? _folioAuthLoginPath;
@@ -81,6 +82,7 @@ public sealed class FolioMiddleware
         var authenticationScheme = folioAuthOptions is not null ? FolioAuthDefaults.AuthenticationScheme : null;
 
         (_indexHtmlBytes, _contentSecurityPolicy) = BuildIndexHtml(fileProvider, options, logoutUrl);
+        _specUrl = options.SpecUrl;
         _authorizationPolicy = authorizationPolicy;
         _authenticationScheme = authenticationScheme;
 
@@ -124,7 +126,7 @@ public sealed class FolioMiddleware
 
         if (remaining == "/api/roles")
         {
-            await WriteRolesJsonAsync(httpContext);
+            await WriteRolesJsonAsync(httpContext, _specUrl);
             return;
         }
 
@@ -220,11 +222,11 @@ public sealed class FolioMiddleware
     /// order doesn't matter, only that it's finished by request time, which
     /// it always is once <c>app.Run()</c> is reached.
     /// </summary>
-    private static async Task WriteRolesJsonAsync(HttpContext httpContext)
+    private static async Task WriteRolesJsonAsync(HttpContext httpContext, string specUrl)
     {
         var dataSources = httpContext.RequestServices.GetService<IEnumerable<EndpointDataSource>>()
             ?? Enumerable.Empty<EndpointDataSource>();
-        var map = FolioRoleReader.BuildRoleMap(dataSources);
+        var map = FolioRoleReader.BuildRoleMap(dataSources, specUrl);
 
         httpContext.Response.ContentType = "application/json; charset=utf-8";
         await JsonSerializer.SerializeAsync(
