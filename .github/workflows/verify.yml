@@ -9,6 +9,9 @@ on:
         description: Adds macOS and the update test
         type: boolean
         default: false
+      ref:
+        description: The commit to check; by default the one that started the run
+        type: string
     outputs:
       sha256:
         description: SHA-256 of the checked package
@@ -33,6 +36,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
@@ -44,6 +49,23 @@ jobs:
             11.0.x
       - run: dotnet test tests/Folio.AspNetCore.Tests -c Release
 
+  release-rules:
+    name: Release rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test
+        working-directory: tests/release
+
   pack:
     name: Build the package
     runs-on: ubuntu-latest
@@ -52,6 +74,8 @@ jobs:
       sha256: ${{ steps.hash.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.x
@@ -80,6 +104,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
@@ -105,6 +131,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x

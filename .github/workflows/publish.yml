@@ -1,45 +1,73 @@
-# Publishes Folio.AspNetCore to nuget.org when a version tag is pushed:
-#   git tag v1.6.1 && git push origin v1.6.1
-# Nothing is published until the real package has been installed and run (verify.yml).
+# Publishes Folio.AspNetCore to nuget.org. How to release, and the settings it needs: .github/RELEASING.md
 #
-# Needs the NUGET_API_KEY repository secret. To approve each release by hand, add yourself as a
-# required reviewer: repository Settings > Environments > release.
+# Started by hand from main, with the tag to publish. A tag would run the workflow file of its own
+# commit, which could have the checks removed. The environment "release" accepts only main, so the
+# NuGet key can be reached from main's copy of this file and from nowhere else.
 name: Publish to NuGet
 
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing tag on main, for example v1.6.1
+        required: true
 
 permissions:
   contents: read
 
+concurrency:
+  group: publish
+
 jobs:
-  release-notes:
-    name: Check the version
+  gate:
+    name: Check the tag and the settings
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.gate.outputs.commit }}
+      version: ${{ steps.gate.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - name: The tag, the project version and the changelog agree
-        run: |
-          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Folio.AspNetCore/Folio.AspNetCore.csproj | tr -d '\r')
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match <Version>$version</Version>"; exit 1
-          fi
-          if ! grep -qE "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no dated section for $version"; exit 1
-          fi
+        with:
+          fetch-depth: 0
+      - id: gate
+        run: node tests/release/gate.mjs --tag "$TAG" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ inputs.tag }}
+          GITHUB_TOKEN: ${{ github.token }}
+          # This job is outside the environment, so it must not see the key
+          KEY_OUTSIDE: ${{ secrets.NUGET_API_KEY != '' }}
 
   verify:
-    needs: release-notes
+    needs: gate
     uses: ./.github/workflows/verify.yml
     with:
       release: true
+      ref: ${{ needs.gate.outputs.commit }}
 
+  # Waits for approval. Without it, or when it is refused, this job and all later ones do not run.
   publish:
-    needs: verify
+    needs: [gate, verify]
     runs-on: ubuntu-latest
     environment: release
+    permissions:
+      contents: read
+      actions: read
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The tag has not moved while waiting
+        run: node tests/release/gate.mjs --tag "$TAG" --commit "$COMMIT"
+        env:
+          TAG: ${{ inputs.tag }}
+          COMMIT: ${{ needs.gate.outputs.commit }}
+          GITHUB_TOKEN: ${{ github.token }}
+          KEY_OUTSIDE: 'false' # checked in the first job; here the key is expected
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.x
@@ -48,14 +76,21 @@ jobs:
           name: package
           path: artifacts
       - name: This is the package that was checked
-        run: echo "${{ needs.verify.outputs.sha256 }}  $(ls artifacts/*.nupkg)" | sha256sum --check
+        run: echo "${{ needs.verify.outputs.sha256 }}  artifacts/Folio.AspNetCore.$VERSION.nupkg" | sha256sum --check
+      # Lets a run that failed after the push be repeated. A different package under this version stops here.
+      - name: Look for this version on nuget.org
+        id: published
+        run: node tests/release/published.mjs --package "artifacts/Folio.AspNetCore.$VERSION.nupkg" --version "$VERSION" >> "$GITHUB_OUTPUT"
       - name: Push to nuget.org
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        if: steps.published.outputs.state == 'missing'
+        run: dotnet nuget push "artifacts/Folio.AspNetCore.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
 
-  # What users get: installs the published version from nuget.org and runs it
+  # What users get: the published package is the checked one, installs and runs
   confirm:
     name: Run the published package (${{ matrix.os }})
-    needs: publish
+    needs: [gate, publish]
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +100,8 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -79,23 +116,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Wait until nuget.org serves the version
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          for i in $(seq 60); do
-            curl -sf "https://api.nuget.org/v3-flatcontainer/folio.aspnetcore/index.json" | grep -q "\"$version\"" && exit 0
-            sleep 30
-          done
-          echo "::error::$version did not appear on nuget.org in 30 minutes"; exit 1
-      - run: node tests/package-smoke/run.mjs --version "${GITHUB_REF_NAME#v}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifacts
+      - run: node tests/release/published.mjs --package "artifacts/Folio.AspNetCore.$VERSION.nupkg" --version "$VERSION" --wait 30
+      - run: node tests/package-smoke/run.mjs --version "$VERSION"
 
   github-release:
-    needs: confirm
+    needs: [gate, confirm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
       - uses: actions/download-artifact@v4
         with:
           name: package
@@ -103,8 +139,8 @@ jobs:
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
           # This version's section of CHANGELOG.md, without its heading
-          awk -v v="$version" '/^## /{ if (p) exit; if (index($0, "[" v "]") || index($0, " " v)) { p=1; next } } p' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --title "v$version" --notes-file notes.md
+          awk -v v="$VERSION" '/^## /{ if (p) exit; if (index($0, "[" v "]") || index($0, " " v)) { p=1; next } } p' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" artifacts/*.nupkg --verify-tag --title "v$VERSION" --notes-file notes.md

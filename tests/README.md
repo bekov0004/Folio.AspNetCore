@@ -4,6 +4,7 @@
 |---|---|---|
 | `Folio.AspNetCore.Tests` | The middleware on every supported .NET version | `dotnet test tests/Folio.AspNetCore.Tests` |
 | `package-smoke` | Installs the built `.nupkg` into a clean app per .NET version and runs it | `node tests/package-smoke/run.mjs --package <file.nupkg>` |
+| `release` | The rules for publishing: tag, GitHub settings, published package | `cd tests/release && node --test` |
 | `ui` | The UI from the package, in Chrome | see `ui/browser.mjs` |
 
 `ui/hostile.mjs` contains script-injection strings on purpose: the security tests prove that they do nothing.
