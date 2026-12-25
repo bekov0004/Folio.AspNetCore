@@ -14,12 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - Text from an OpenAPI document (descriptions, field names, types, formats, enum values, HTTP methods, parameter names) could add HTML to the page and run a script. Everything is now escaped, and Markdown is cleaned with DOMPurify instead of Folio's own filter
-- The Folio page is sent with a `Content-Security-Policy` that only allows Folio's own scripts. A policy already set by the app is kept; see "Content Security Policy" in the README if your app has a strict one
+- The Folio page is sent with a `Content-Security-Policy`. It allows script files from your app's own address and Folio's inline configuration, and blocks other inline scripts and scripts from other sites. A policy already set by the app is kept; see "Content Security Policy" in the README if your app has a strict one
 - A response saved in the browser by an earlier version is cleaned before it is shown again
-- `api/roles` no longer lists endpoints hidden from the API description (`ExcludeFromDescription()`, `[ApiExplorerSettings(IgnoreApi = true)]`)
+- `api/roles`, which feeds the role badges, only lists endpoints of the document that the page shows. Left out are endpoints that ASP.NET Core does not describe (`ExcludeFromDescription()`, `[ApiExplorerSettings(IgnoreApi = true)]`, plain `RequestDelegate` handlers) and endpoints of another group (`WithGroupName`, `GroupName`). Access to your API does not change
 
 ### Changed
 - Script and style URLs carry a build id, so a browser does not keep using the previous version's files after an update
+- Role badges follow what ASP.NET Core describes: a controller without `[ApiController]` needs `[ApiExplorerSettings(IgnoreApi = false)]` to be described and to have a badge. Endpoints in a group have one when `SpecUrl` names that group, as in `/openapi/v1.json` or `/swagger/v1/swagger.json`
 - Raw HTML in field descriptions is shown as text, for example `List<string>`
 - The package no longer depends on `Microsoft.Extensions.FileProviders.Embedded`
 - Every pull request and release now installs the real package into a clean app and runs it on every supported .NET version

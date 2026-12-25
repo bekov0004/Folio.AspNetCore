@@ -63,10 +63,25 @@ function renderMarkdown(md) {
 
 /**
  * Cleans Folio's own markup read back from localStorage: it may have been written by an older
- * version that did not escape everything.
+ * version that did not escape everything. The response text is the bulk of it, one element per
+ * JSON token, so only its plain text is kept, and highlighted again (which escapes it); DOMPurify
+ * cleans all the markup around it.
  */
 function sanitizeSavedHtml(html) {
-  return typeof DOMPurify === 'undefined' ? '' : DOMPurify.sanitize(String(html ?? ''));
+  if (typeof DOMPurify === 'undefined') return '';
+  const doc = new DOMParser().parseFromString(String(html ?? ''), 'text/html'); // inert: runs and loads nothing
+  const texts = [...doc.querySelectorAll('pre.code-pre')].map(pre => {
+    const render = pre.querySelector('[class^="json-"]') ? highlightJson : escapeHtml;
+    const text = pre.textContent;
+    pre.textContent = '';
+    return render(text);
+  });
+  const body = DOMPurify.sanitize(doc.body.innerHTML, { RETURN_DOM: true });
+  const pres = body.querySelectorAll('pre.code-pre');
+  // Folio's markup keeps every <pre>; anything else is not Folio's and goes through DOMPurify whole
+  if (pres.length !== texts.length) return DOMPurify.sanitize(String(html));
+  pres.forEach((pre, i) => { pre.innerHTML = texts[i]; });
+  return body.innerHTML;
 }
 
 /**

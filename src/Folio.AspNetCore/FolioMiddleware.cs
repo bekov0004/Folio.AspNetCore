@@ -246,9 +246,10 @@ public sealed class FolioMiddleware
     }
 
     /// <summary>
-    /// Builds the page once at startup, together with the Content-Security-Policy that lets it run
-    /// Folio's own script files and the config script below, and nothing else. This is the last line
-    /// of defence: should markup from an OpenAPI document ever reach the page, its scripts don't run.
+    /// Builds the page once at startup, together with its Content-Security-Policy: script files from
+    /// the app's own address and the config script below may run; other inline scripts, event handler
+    /// attributes and scripts from other addresses may not. This is the last line of defence: should
+    /// markup from an OpenAPI document ever reach the page, its scripts don't run.
     /// </summary>
     private static (byte[] Html, string ContentSecurityPolicy) BuildIndexHtml(
         IFileProvider fileProvider, FolioOptions options, string? logoutUrl)
