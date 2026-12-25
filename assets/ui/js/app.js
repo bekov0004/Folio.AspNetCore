@@ -79,7 +79,7 @@ function restoreEndpointState() {
     const rc = document.getElementById('responseContent');
     const re = document.getElementById('responseExample');
     if (rb && rc) {
-      rc.innerHTML = state.response.html;
+      rc.innerHTML = sanitizeSavedHtml(state.response.html);
       rc.className = state.response.className;
       rb.classList.remove('hidden');
       if (state.response.exampleHidden && re) re.classList.add('hidden');
@@ -150,7 +150,7 @@ function openEndpoint(path, method) {
   currentEndpointData = apiSpec.paths[path][method.toLowerCase()];
   showEndpoint(path, method);
   document.querySelectorAll('.endpoint-item').forEach(x => x.classList.remove('active'));
-  document.querySelector(`.endpoint-item[data-path="${path}"][data-method="${method}"]`)?.classList.add('active');
+  document.querySelector(`.endpoint-item[data-path="${CSS.escape(path)}"][data-method="${CSS.escape(method)}"]`)?.classList.add('active');
   document.getElementById('endpointActions').style.display = 'flex';
   _updateExecuteSlot();
   saveRecentEndpoint(path, method);
@@ -165,7 +165,7 @@ function openFromHash() {
   if (slashIdx === -1) return false;
   const method = hash.slice(0, slashIdx).toUpperCase();
   const path   = hash.slice(slashIdx);
-  if (apiSpec?.paths?.[path]?.[method.toLowerCase()]) {
+  if (HTTP_METHODS.includes(method) && apiSpec?.paths?.[path]?.[method.toLowerCase()]) {
     openEndpoint(path, method);
     return true;
   }
@@ -210,8 +210,8 @@ const _ICO_COPY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" s
 const _ICO_CHEV_R = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
 function _homeEpRow({ path, method, summary }) {
-  return `<button type="button" class="home-ep welcome-ep-item" data-path="${escapeHtml(path)}" data-method="${method}">
-      <span class="method-badge method-${method.toLowerCase()}">${method}</span>
+  return `<button type="button" class="home-ep welcome-ep-item" data-path="${escapeHtml(path)}" data-method="${escapeHtml(method)}">
+      <span class="method-badge method-${escapeHtml(method.toLowerCase())}">${escapeHtml(method)}</span>
       <span class="home-ep-path">${escapeHtml(path)}</span>
       ${summary ? `<span class="home-ep-sum">${escapeHtml(summary)}</span>` : ''}
     </button>`;
@@ -241,7 +241,11 @@ function _homeGuideHtml() {
       for (const m of Object.keys(ms)) if (m.toLowerCase() === 'get') { target = { path, method: 'GET' }; break outer; }
     }
   }
-  if (!target) { const [path, ms] = Object.entries(apiSpec.paths || {})[0] || []; if (path) target = { path, method: Object.keys(ms)[0].toUpperCase() }; }
+  if (!target) {
+    any: for (const [path, ms] of Object.entries(apiSpec.paths || {})) {
+      for (const m of Object.keys(ms)) if (HTTP_METHODS.includes(m.toUpperCase())) { target = { path, method: m.toUpperCase() }; break any; }
+    }
+  }
 
   const steps = [];
   steps.push(_homeStep(steps.length + 1, envDone, 'Choose environment',
@@ -253,7 +257,7 @@ function _homeGuideHtml() {
      <button type="button" class="f-btn f-btn--ghost f-btn--sm" id="homeAuthBtn">${authDone ? 'Manage' : 'Authorize'}</button>`));
   steps.push(_homeStep(steps.length + 1, false, 'Send a request',
     'Open an endpoint from a group or from Recent, fill in the fields and press Send.',
-    target ? `<button type="button" class="f-btn f-btn--ghost f-btn--sm home-open" data-path="${escapeHtml(target.path)}" data-method="${target.method}">Open ${target.method} <span class="home-open-path">${escapeHtml(target.path)}</span></button>` : ''));
+    target ? `<button type="button" class="f-btn f-btn--ghost f-btn--sm home-open" data-path="${escapeHtml(target.path)}" data-method="${escapeHtml(target.method)}">Open ${escapeHtml(target.method)} <span class="home-open-path">${escapeHtml(target.path)}</span></button>` : ''));
   return `<div class="home-steps home-steps--${steps.length}">${steps.join('')}</div>`;
 }
 

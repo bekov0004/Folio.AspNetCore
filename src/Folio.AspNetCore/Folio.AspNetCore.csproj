@@ -5,22 +5,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
     <IsPackable>true</IsPackable>
     <!-- FolioClientConfig is serialize-only (never deserialized), so the
          init-only-properties warning from the JSON source generator is a
          false positive on older TFMs. -->
     <NoWarn>$(NoWarn);SYSLIB1037</NoWarn>
-    <!-- Targeting net10.0+ turns on NuGet package pruning, which drops
-         Microsoft.Extensions.FileProviders.Embedded on net8.0/net9.0 (it ships in
-         the shared framework there) and with it the build step that embeds the
-         UI's file manifest: Folio would then fail at startup on .NET 8 and 9. -->
-    <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
   </PropertyGroup>
 
   <PropertyGroup>
     <PackageId>Folio.AspNetCore</PackageId>
-    <Version>1.6.0</Version>
+    <Version>1.6.1</Version>
     <Authors>Anushervon</Authors>
     <Description>An embeddable OpenAPI documentation and testing UI for ASP.NET Core. Renders your app's OpenAPI spec through its own UI, with no separate infrastructure required.</Description>
     <PackageTags>openapi;swagger;scalar;documentation;aspnetcore;api</PackageTags>
@@ -31,38 +25,21 @@
     <PackageIcon>icon.png</PackageIcon>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- "dotnet pack" fails when the public API no longer fits what 1.6.0 offered -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>1.6.0</PackageValidationBaselineVersion>
   </PropertyGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="8.0.11" />
-  </ItemGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <!-- UI assets live in this repo under assets/ui/ (mirrored from
-       Spectra-Prototype/htdocs — copy manually before each release) so
-       everything embedded in the published package is visible in the
-       public repo, not pulled from a private source. -->
+  <!-- The UI is embedded under explicit names: assets/ui/js/app.js becomes "folio/js/app.js". The
+       separator has to be '/' on every OS, because FolioUiFiles looks files up by these names. The UI
+       is self-contained (fonts and libraries included) and makes no external requests. -->
   <ItemGroup>
-    <EmbeddedResource Include="../../assets/ui/index.html">
-      <Link>wwwroot\index.html</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="../../assets/ui/css/**/*.css">
-      <Link>wwwroot\css\%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="../../assets/ui/js/**/*.js">
-      <Link>wwwroot\js\%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </EmbeddedResource>
-    <!-- Self-hosted fonts (Google Fonts) — the UI makes zero external
-         requests and works fully offline. -->
-    <EmbeddedResource Include="../../assets/ui/fonts/**/*.woff2">
-      <Link>wwwroot\fonts\%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </EmbeddedResource>
-    <!-- Logo and favicons -->
-    <EmbeddedResource Include="../../assets/ui/img/**/*.png">
-      <Link>wwwroot\img\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    <EmbeddedResource Include="../../assets/ui/**/*.html;../../assets/ui/**/*.css;../../assets/ui/**/*.js;../../assets/ui/**/*.woff2;../../assets/ui/**/*.png">
+      <LogicalName>folio/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 

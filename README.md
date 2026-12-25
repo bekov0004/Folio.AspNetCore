@@ -196,7 +196,7 @@ against the spec's security schemes (`apiKey`, HTTP Bearer/Basic).
 | `AuthorizationPolicy`| `null`                | Name of an ASP.NET Core authorization policy the UI is gated behind. See [Authorization](#authorization). |
 | `LogoutUrl`          | `null`                | Shows a "Log out" button in the header, pointing here. Hidden if unset. |
 | `ShowTryItOut`       | `true`                | Shows the "Send request" button that executes real requests against your API. |
-| `ShowRoles`          | `true`                | Shows the role badges/popover read from your endpoints' own `[Authorize(Roles = "...")]`. |
+| `ShowRoles`          | `true`                | Shows the role badges/popover read from your endpoints' own `[Authorize(Roles = "...")]`. Only a label: your app decides who gets in. When `false`, the `api/roles` address under the Folio path is turned off too. |
 | `ShowCodeGenerator`  | `true`                | Shows the multi-language code generator (cURL/JS/Python/C#/Go/PowerShell) in the request panel. |
 | `ShowSchema`         | `true`                | Shows the Schema button for viewing a model's JSON schema. |
 | `ShowHome`           | `true`                | Shows the "Home" button (returns to the welcome screen). |
@@ -290,11 +290,40 @@ app.UseFolio(options => options.SpecUrl = "/openapi/v1.json");
 }
 ```
 
+## Content Security Policy
+
+Folio escapes the text it takes from an OpenAPI document. As a second barrier, its page is sent with this policy:
+
+```
+script-src 'self' 'sha256-...'; object-src 'none'; base-uri 'self'
+```
+
+It allows script files from your app's own address and one inline script, Folio's configuration (the hash). Other inline scripts, event handler attributes and scripts from other sites are blocked. Styles, images and the servers that "Try it out" can call are not limited. The policy covers the Folio page only, not the rest of your app.
+
+If your app does not set a policy, there is nothing to do. If it does, a policy already present on the response is kept and Folio does not add its own. A strict one such as `script-src 'self'` stops Folio from starting, because it blocks the inline configuration script; one that limits styles, such as `default-src 'self'`, also breaks the layout. Leave Folio's path out of your policy, and Folio's own applies there:
+
+```csharp
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/folio"),
+    branch => branch.Use((context, next) =>
+    {
+        context.Response.Headers["Content-Security-Policy"] = "default-src 'self'";
+        return next(context);
+    }));
+
+app.UseFolio();
+```
+
+- The login page (`/folio/login`) is sent without a policy of its own. It contains no scripts, but it has an inline style and inline images: under `default-src 'self'` it works, unstyled. With the setup above, which leaves out everything under `/folio`, it has no policy at all.
+- Do not add `'unsafe-inline'` to `script-src` for Folio: it removes this protection.
+- A policy added by a reverse proxy (nginx, a CDN) applies on top of Folio's, so exclude the path there too.
+- Scripts that your app or a proxy inserts into the Folio page are blocked if they are inline or come from another site.
+
 ## How it works
 
 The UI (HTML/CSS/JS) is embedded into the package assembly as embedded
-resources and served through the standard `StaticFileMiddleware` on top of
-a `ManifestEmbeddedFileProvider` — with proper `ETag`/`Last-Modified`/
+resources, under names that do not depend on the system the package was
+built on, and served through the standard `StaticFileMiddleware` — with proper `ETag`/`Last-Modified`/
 conditional requests, not hand-rolled file serving. `index.html` is served
 by a small dedicated handler that injects configuration (`SpecUrl`, `Title`)
 into a `<script>` tag on the fly before the rest of the scripts load — the
@@ -310,6 +339,8 @@ nothing is pulled in from an external source at build time.
 - ASP.NET Core on .NET 6, 7, 8, 9, 10 or 11.
 - OpenAPI 3.0, 3.1 and 3.2 documents (ASP.NET Core 10 writes 3.1, ASP.NET Core 11 writes 3.2).
 - No internet connection required at all: fonts, Tailwind CSS, marked.js,
-  and flatpickr are all bundled locally and embedded into the package
-  assembly along with the rest of the UI — zero external requests, both at
-  build time and in the user's browser.
+  DOMPurify, and flatpickr are all bundled locally and embedded into the package
+  assembly along with the rest of the UI. Folio itself requests nothing from
+  other sites, at build time or in the user's browser. Images linked in your
+  API's descriptions are loaded from their own addresses, and "Try it out"
+  calls the server you choose.

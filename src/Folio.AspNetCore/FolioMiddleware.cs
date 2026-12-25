@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -11,7 +13,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.FileProviders.Embedded;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -30,6 +31,9 @@ public sealed class FolioMiddleware
     private readonly PathString _matchPath;
     private readonly StaticFileMiddleware _staticFileMiddleware;
     private readonly byte[] _indexHtmlBytes;
+    private readonly string _contentSecurityPolicy;
+    private readonly string _specUrl;
+    private readonly bool _showRoles;
     private readonly string? _authorizationPolicy;
     private readonly string? _authenticationScheme;
     private readonly PathString? _folioAuthLoginPath;
@@ -54,7 +58,7 @@ public sealed class FolioMiddleware
         _next = next;
         _matchPath = "/" + options.RoutePrefix.Trim('/');
 
-        var fileProvider = new ManifestEmbeddedFileProvider(typeof(FolioMiddleware).Assembly, "wwwroot");
+        var fileProvider = new FolioUiFiles();
 
         var staticFileOptions = new StaticFileOptions
         {
@@ -78,7 +82,9 @@ public sealed class FolioMiddleware
         var logoutUrl = options.LogoutUrl ?? folioAuthOptions?.LogoutPath;
         var authenticationScheme = folioAuthOptions is not null ? FolioAuthDefaults.AuthenticationScheme : null;
 
-        _indexHtmlBytes = BuildIndexHtml(fileProvider, options, logoutUrl);
+        (_indexHtmlBytes, _contentSecurityPolicy) = BuildIndexHtml(fileProvider, options, logoutUrl);
+        _specUrl = options.SpecUrl;
+        _showRoles = options.ShowRoles;
         _authorizationPolicy = authorizationPolicy;
         _authenticationScheme = authenticationScheme;
 
@@ -120,9 +126,9 @@ public sealed class FolioMiddleware
             return;
         }
 
-        if (remaining == "/api/roles")
+        if (_showRoles && remaining == "/api/roles")
         {
-            await WriteRolesJsonAsync(httpContext);
+            await WriteRolesJsonAsync(httpContext, _specUrl);
             return;
         }
 
@@ -218,11 +224,11 @@ public sealed class FolioMiddleware
     /// order doesn't matter, only that it's finished by request time, which
     /// it always is once <c>app.Run()</c> is reached.
     /// </summary>
-    private static async Task WriteRolesJsonAsync(HttpContext httpContext)
+    private static async Task WriteRolesJsonAsync(HttpContext httpContext, string specUrl)
     {
         var dataSources = httpContext.RequestServices.GetService<IEnumerable<EndpointDataSource>>()
             ?? Enumerable.Empty<EndpointDataSource>();
-        var map = FolioRoleReader.BuildRoleMap(dataSources);
+        var map = FolioRoleReader.BuildRoleMap(dataSources, specUrl);
 
         httpContext.Response.ContentType = "application/json; charset=utf-8";
         await JsonSerializer.SerializeAsync(
@@ -235,17 +241,26 @@ public sealed class FolioMiddleware
         response.StatusCode = StatusCodes.Status200OK;
         response.ContentType = "text/html; charset=utf-8";
         response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+        // A policy the app has already set for this response wins
+        response.Headers.TryAdd("Content-Security-Policy", _contentSecurityPolicy);
         response.ContentLength = _indexHtmlBytes.Length;
         await response.Body.WriteAsync(_indexHtmlBytes, httpContext.RequestAborted);
     }
 
-    private static byte[] BuildIndexHtml(IFileProvider fileProvider, FolioOptions options, string? logoutUrl)
+    /// <summary>
+    /// Builds the page once at startup, together with its Content-Security-Policy: script files from
+    /// the app's own address and the config script below may run; other inline scripts, event handler
+    /// attributes and scripts from other addresses may not. This is the last line of defence: should
+    /// markup from an OpenAPI document ever reach the page, its scripts don't run.
+    /// </summary>
+    private static (byte[] Html, string ContentSecurityPolicy) BuildIndexHtml(
+        IFileProvider fileProvider, FolioOptions options, string? logoutUrl)
     {
         var fileInfo = fileProvider.GetFileInfo("index.html");
         if (!fileInfo.Exists)
         {
             throw new InvalidOperationException(
-                "Embedded resource 'wwwroot/index.html' was not found in the Folio.AspNetCore assembly. " +
+                "Embedded resource 'folio/index.html' was not found in the Folio.AspNetCore assembly. " +
                 "The package appears to be built incorrectly.");
         }
 
@@ -262,7 +277,14 @@ public sealed class FolioMiddleware
             options.ShowHome, options.ShowEnvironmentSwitcher, options.ShowGlobalHeaders,
             options.ShowAuthorize, options.ShowExamples, options.ShowShare);
         var configJson = JsonSerializer.Serialize(config, FolioJsonContext.Default.FolioClientConfig);
-        var configScript = $"<script>window.__SPECTRA_CONFIG__ = {configJson};</script>";
+        var configCode = $"window.__SPECTRA_CONFIG__ = {configJson};";
+        var configScript = $"<script>{configCode}</script>";
+        var configHash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(configCode)));
+
+        // Browsers may keep scripts and styles without asking again, so each build of the package
+        // gets its own URLs: an updated page never runs the previous version's scripts.
+        var build = typeof(FolioMiddleware).Module.ModuleVersionId.ToString("N")[..12];
+        html = Regex.Replace(html, "(src|href)=\"((?:js|css)/[^\"?]+)\"", $"$1=\"$2?v={build}\"");
 
         const string marker = "<head>";
         var idx = html.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
@@ -270,7 +292,9 @@ public sealed class FolioMiddleware
             ? html.Insert(idx + marker.Length, "\n  " + configScript)
             : configScript + html;
 
-        return Encoding.UTF8.GetBytes(html);
+        return (
+            Encoding.UTF8.GetBytes(html),
+            $"script-src 'self' 'sha256-{configHash}'; object-src 'none'; base-uri 'self'");
     }
 }
 

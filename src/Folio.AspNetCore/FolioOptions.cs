@@ -74,7 +74,8 @@ public sealed class FolioOptions
     /// <summary>
     /// Shows the required-role badges/popover derived from your endpoints'
     /// own <c>[Authorize(Roles = "...")]</c> metadata (see
-    /// <see cref="FolioRoleReader"/>). Default: <c>true</c>.
+    /// <see cref="FolioRoleReader"/>). When <c>false</c>, <c>api/roles</c>
+    /// under the Folio path is turned off too. Default: <c>true</c>.
     /// </summary>
     public bool ShowRoles { get; set; } = true;
 

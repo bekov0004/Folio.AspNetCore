@@ -3,32 +3,85 @@
    ════════════════════════════════════════ */
 
 /**
- * Escapes HTML special characters in a string
+ * Escapes a value for HTML text and for quoted attributes. Everything that comes from the
+ * OpenAPI document, the server or localStorage goes through it before it reaches innerHTML:
+ * names, types, formats and HTTP methods as well as descriptions.
  */
+const _HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function escapeHtml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return String(s).replace(/[&<>"']/g, c => _HTML_ESCAPES[c]);
 }
 
 /**
- * Renders spec Markdown (info.description, operation descriptions) to safe HTML.
- * Specs may carry raw HTML, so scripts, frames, event handlers and javascript: links are removed;
- * links open in a new tab.
+ * Clicks on generated markup: data-click names one of these functions. Inline onclick
+ * attributes are not used, so the page can run under a Content-Security-Policy that
+ * blocks inline scripts. The innermost [data-click] wins.
  */
+const CLICK_ACTIONS = {
+  tcPrimArrRemove:  el => tcPrimArrRemove(el),
+  tcPrimArrAdd:     el => tcPrimArrAdd(el),
+  tcToggleArrItem:  el => tcToggleArrItem(el),
+  tcArrRemove:      el => tcArrRemove(el),
+  tcToggleArr:      el => tcToggleArr(el),
+  tcArrAdd:         el => tcArrAdd(el),
+  tcToggleObj:      el => tcToggleObj(el),
+  hdrArrItemRemove: el => hdrArrItemRemove(el),
+  hdrArrAdd:        el => hdrArrAdd(el),
+  hdrResetField:    el => hdrResetField(el),
+  hdrEditField:     el => hdrEditField(el),
+  hdrDeleteField:   el => hdrDeleteField(el),
+  hdrAddGlobal:     () => hdrToggleInlineAdd('global'),
+  hdrAddEndpoint:   () => hdrToggleInlineAdd('endpoint'),
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest?.('[data-click]');
+  if (el && Object.hasOwn(CLICK_ACTIONS, el.dataset.click)) CLICK_ACTIONS[el.dataset.click](el);
+});
+
+/**
+ * Renders spec Markdown (info.description, operation descriptions) to safe HTML. Specs may carry
+ * raw HTML, so the result goes through DOMPurify, which keeps only known-safe tags, attributes and
+ * links. Page styles, form controls and data-* attributes (they drive Folio's own click handling)
+ * are left out as well. Links open in a new tab.
+ */
+const _MARKDOWN_POLICY = {
+  FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'option', 'dialog'],
+  ALLOW_DATA_ATTR: false,
+  RETURN_DOM: true,
+};
 function renderMarkdown(md) {
   if (md == null || md === '') return '';
-  if (typeof marked === 'undefined') return `<p>${escapeHtml(md)}</p>`;
-  const doc = new DOMParser().parseFromString(`<body>${marked.parse(String(md))}</body>`, 'text/html');
-  doc.querySelectorAll('script, style, iframe, object, embed, form, input, button, textarea, select, link, meta, base').forEach(el => el.remove());
-  doc.querySelectorAll('*').forEach(el => {
-    for (const { name, value } of [...el.attributes]) {
-      if (/^on/i.test(name) || (/^(href|src|xlink:href|action|formaction)$/i.test(name) && /^\s*(javascript|vbscript|data):/i.test(value) && !(name.toLowerCase() === 'src' && /^\s*data:image\//i.test(value)))) el.removeAttribute(name);
-    }
-    if (el.tagName === 'A' && el.getAttribute('href') && !el.getAttribute('href').startsWith('#')) {
-      el.setAttribute('target', '_blank');
-      el.setAttribute('rel', 'noopener noreferrer');
-    }
+  if (typeof marked === 'undefined' || typeof DOMPurify === 'undefined') return `<p>${escapeHtml(md)}</p>`;
+  const body = DOMPurify.sanitize(marked.parse(String(md)), _MARKDOWN_POLICY);
+  body.querySelectorAll('a[href]').forEach(a => {
+    if (a.getAttribute('href').startsWith('#')) return;
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer');
   });
-  return doc.body.innerHTML;
+  return body.innerHTML;
+}
+
+/**
+ * Cleans Folio's own markup read back from localStorage: it may have been written by an older
+ * version that did not escape everything. The response text is the bulk of it, one element per
+ * JSON token, so only its plain text is kept, and highlighted again (which escapes it); DOMPurify
+ * cleans all the markup around it.
+ */
+function sanitizeSavedHtml(html) {
+  if (typeof DOMPurify === 'undefined') return '';
+  const doc = new DOMParser().parseFromString(String(html ?? ''), 'text/html'); // inert: runs and loads nothing
+  const texts = [...doc.querySelectorAll('pre.code-pre')].map(pre => {
+    const render = pre.querySelector('[class^="json-"]') ? highlightJson : escapeHtml;
+    const text = pre.textContent;
+    pre.textContent = '';
+    return render(text);
+  });
+  const body = DOMPurify.sanitize(doc.body.innerHTML, { RETURN_DOM: true });
+  const pres = body.querySelectorAll('pre.code-pre');
+  // Folio's markup keeps every <pre>; anything else is not Folio's and goes through DOMPurify whole
+  if (pres.length !== texts.length) return DOMPurify.sanitize(String(html));
+  pres.forEach((pre, i) => { pre.innerHTML = texts[i]; });
+  return body.innerHTML;
 }
 
 /**

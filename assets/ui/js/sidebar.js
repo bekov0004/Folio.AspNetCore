@@ -16,7 +16,7 @@ function groupEndpointsByTag(paths) {
       if (!HTTP_METHODS.includes(method.toUpperCase())) continue;
       const tag = data.tags?.[0] || 'Other';
       if (!groups[tag]) groups[tag] = [];
-      groups[tag].push({ path, method: method.toUpperCase(), ...data });
+      groups[tag].push({ ...data, path, method: method.toUpperCase() });
     }
   }
   return groups;
@@ -28,9 +28,9 @@ function groupEndpointsByTag(paths) {
 function endpointItemHTML(ep) {
   const roles = SPECTRA_CONFIG.showRoles !== false ? FOLIO_ROLES[`${ep.method} ${ep.path}`] : null;
   return `
-    <div class="endpoint-item${ep.deprecated ? ' is-deprecated' : ''}" data-path="${escapeHtml(ep.path)}" data-method="${ep.method}"${ep.deprecated ? ' title="Deprecated"' : ''}>
+    <div class="endpoint-item${ep.deprecated ? ' is-deprecated' : ''}" data-path="${escapeHtml(ep.path)}" data-method="${escapeHtml(ep.method)}"${ep.deprecated ? ' title="Deprecated"' : ''}>
       <div class="endpoint-item__header">
-        <span class="method-badge method-${ep.method.toLowerCase()}">${ep.method}</span>
+        <span class="method-badge method-${escapeHtml(ep.method.toLowerCase())}">${escapeHtml(ep.method)}</span>
         <span class="text-sm text-gray-700 dark:text-gray-300 font-mono" data-tooltip="${escapeHtml(ep.path)}">${escapeHtml(ep.path)}</span>
         ${roles?.length ? `
         <span class="role-badge role-badge--collapsed" data-tooltip="Requires role: ${escapeHtml(roles.join(', '))}">${escapeHtml(roles[0])}${roles.length > 1 ? ` +${roles.length - 1}` : ''}</span>

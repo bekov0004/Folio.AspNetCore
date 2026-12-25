@@ -88,7 +88,7 @@ function _hdrEditorRow(h = {}) {
   const type = h.type || 'string';
   const extraFields = _buildExtraFields({ ...h, type });
   return `
-    <div class="gh-row-card gh-arow" data-type="${type}">
+    <div class="gh-row-card gh-arow" data-type="${escapeHtml(type)}">
       <div class="gh-g">
         <input type="text" class="f-inp f-inp--mono gh-name hdr-name" placeholder="X-Header-Name" value="${escapeHtml(h.name || '')}"
                autocomplete="off" spellcheck="false" aria-label="Header name">
@@ -510,8 +510,8 @@ function hdrDeleteField(btn) {
 function _hdrArrItemRow(itemType, value = '') {
   const isNum = itemType === 'integer' || itemType === 'number';
   return `<div class="hdr-arr-item-row">
-    <input type="${isNum ? 'number' : 'text'}" class="tc-input hdr-arr-item-inp" value="${escapeHtml(value)}" placeholder="${itemType}" style="flex:1;min-width:0;">
-    <button type="button" class="hdr-arr-item-del" onclick="hdrArrItemRemove(this)">×</button>
+    <input type="${isNum ? 'number' : 'text'}" class="tc-input hdr-arr-item-inp" value="${escapeHtml(value)}" placeholder="${escapeHtml(itemType)}" style="flex:1;min-width:0;">
+    <button type="button" class="hdr-arr-item-del" data-click="hdrArrItemRemove">×</button>
   </div>`;
 }
 
@@ -555,16 +555,16 @@ function _renderHdrInput(h, inputId) {
     }</select>`;
   }
   if (h.type === 'integer' || h.type === 'number') {
-    return `<input type="number" id="${inputId}" class="tc-input" value="${escapeHtml(val)}" placeholder="${h.type}">`;
+    return `<input type="number" id="${inputId}" class="tc-input" value="${escapeHtml(val)}" placeholder="${escapeHtml(h.type)}">`;
   }
   if (h.type === 'array') {
     const itemType = h.arrayItemType || 'string';
     const arrVals  = (() => {
       try { const p = JSON.parse(val); return Array.isArray(p) && p.length ? p : ['']; } catch { return ['']; }
     })();
-    return `<div class="hdr-arr-wrap" data-item-type="${itemType}" data-input-id="${inputId}">
+    return `<div class="hdr-arr-wrap" data-item-type="${escapeHtml(itemType)}" data-input-id="${inputId}">
       <div class="hdr-arr-items">${arrVals.map(v => _hdrArrItemRow(itemType, v)).join('')}</div>
-      <button type="button" class="tc-arr-add" onclick="hdrArrAdd(this)" style="margin-top:4px;width:100%;">+ Add</button>
+      <button type="button" class="tc-arr-add" data-click="hdrArrAdd" style="margin-top:4px;width:100%;">+ Add</button>
       <input type="hidden" id="${inputId}" value="${escapeHtml(val)}">
     </div>`;
   }
@@ -579,7 +579,7 @@ const ICON_HDR_TRASH = `<svg width="15" height="15" viewBox="0 0 24 24" fill="no
 /* Reset icon — visible only while the value differs from the default
    (the slot stays reserved so the row doesn't jump). */
 function _hdrResetBtnHtml(inputId, apiDefault) {
-  return `<button type="button" class="f-ico hdr-reset" data-input-id="${inputId}"${apiDefault !== undefined ? ` data-api-default="${escapeHtml(apiDefault)}"` : ''} onclick="hdrResetField(this)" data-tooltip="Reset to default" aria-label="Reset to default">${ICON_HDR_RESET}</button>`;
+  return `<button type="button" class="f-ico hdr-reset" data-input-id="${escapeHtml(inputId)}"${apiDefault !== undefined ? ` data-api-default="${escapeHtml(apiDefault)}"` : ''} data-click="hdrResetField" data-tooltip="Reset to default" aria-label="Reset to default">${ICON_HDR_RESET}</button>`;
 }
 
 /* Row for a custom header (global/endpoint): input, Reset, and a "⋯" icon
@@ -598,8 +598,8 @@ function renderCustomHeaderRow(h, inputId, groupKey) {
         <span class="hdr-more">
           <button type="button" class="f-ico hdr-more-btn" aria-label="More actions for ${n}" aria-haspopup="true">${ICON_HDR_MORE}</button>
           <span class="hdr-more-menu" role="menu">
-            <button type="button" class="hdr-more-item" role="menuitem" data-group="${groupKey}" data-name="${n}" onclick="hdrEditField(this)" data-tooltip="Edit definition" aria-label="Edit definition">${ICON_HDR_EDIT}</button>
-            <button type="button" class="hdr-more-item is-danger" role="menuitem" data-group="${groupKey}" data-name="${n}" onclick="hdrDeleteField(this)" data-tooltip="Delete" aria-label="Delete">${ICON_HDR_TRASH}</button>
+            <button type="button" class="hdr-more-item" role="menuitem" data-group="${groupKey}" data-name="${n}" data-click="hdrEditField" data-tooltip="Edit definition" aria-label="Edit definition">${ICON_HDR_EDIT}</button>
+            <button type="button" class="hdr-more-item is-danger" role="menuitem" data-group="${groupKey}" data-name="${n}" data-click="hdrDeleteField" data-tooltip="Delete" aria-label="Delete">${ICON_HDR_TRASH}</button>
           </span>
         </span>
       </div>
@@ -618,16 +618,16 @@ function renderApiHeaderRow(param) {
 
   let ctrl = '';
   if (sch.enum) {
-    ctrl = `<select id="${id}" class="tc-input">${empty}${
+    ctrl = `<select id="${escapeHtml(id)}" class="tc-input">${empty}${
       sch.enum.map(o => `<option value="${escapeHtml(o)}"${String(o) === def ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')
     }</select>`;
   } else if (type === 'boolean') {
-    ctrl = `<select id="${id}" class="tc-input">${empty}
+    ctrl = `<select id="${escapeHtml(id)}" class="tc-input">${empty}
       <option value="true"  ${def === 'true'  ? 'selected' : ''}>true</option>
       <option value="false" ${def === 'false' || (param.required && def !== 'true') ? 'selected' : ''}>false</option>
     </select>`;
   } else {
-    ctrl = `<input type="text" id="${id}" class="tc-input" value="${escapeHtml(def)}" placeholder="${escapeHtml(type)}">`;
+    ctrl = `<input type="text" id="${escapeHtml(id)}" class="tc-input" value="${escapeHtml(def)}" placeholder="${escapeHtml(type)}">`;
   }
 
   return `
@@ -741,8 +741,8 @@ function _hdrAddMenuHtml() {
         <svg class="hdr-addchev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <span class="hdr-addmenu" role="menu">
-        <button type="button" class="hdr-addi" role="menuitem" onclick="hdrToggleInlineAdd('global')"><b>Global header</b><span>Sent with every request</span></button>
-        <button type="button" class="hdr-addi" role="menuitem" onclick="hdrToggleInlineAdd('endpoint')"><b>Endpoint header</b><span>Only for ${escapeHtml(m || '')} ${escapeHtml(p || '')}</span></button>
+        <button type="button" class="hdr-addi" role="menuitem" data-click="hdrAddGlobal"><b>Global header</b><span>Sent with every request</span></button>
+        <button type="button" class="hdr-addi" role="menuitem" data-click="hdrAddEndpoint"><b>Endpoint header</b><span>Only for ${escapeHtml(m || '')} ${escapeHtml(p || '')}</span></button>
       </span>
     </span>`;
 }
@@ -967,7 +967,7 @@ function _hdrApiReadonlyRow(param) {
         </div>
         ${param.description ? `<p class="gh-api-row-desc">${escapeHtml(param.description)}</p>` : ''}
       </div>
-      <button type="button" class="gh-ovb${done ? ' done' : ''}" data-name="${escapeHtml(param.name)}" data-type="${type}"${sch.enum ? ` data-enum="${escapeHtml(sch.enum.join('\u0001'))}"` : ''}${done ? ' disabled' : ''}>${done ? 'Overridden in Endpoint headers ✓' : 'Override in Endpoint headers'}</button>
+      <button type="button" class="gh-ovb${done ? ' done' : ''}" data-name="${escapeHtml(param.name)}" data-type="${escapeHtml(type)}"${sch.enum ? ` data-enum="${escapeHtml(sch.enum.join('\u0001'))}"` : ''}${done ? ' disabled' : ''}>${done ? 'Overridden in Endpoint headers ✓' : 'Override in Endpoint headers'}</button>
     </div>`;
 }
 
