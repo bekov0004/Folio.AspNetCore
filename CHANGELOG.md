@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.6.1] - Unreleased
+## [1.6.1] - 2026-12-25
 
 ### Fixed
 - Versions 1.5.0 and 1.6.0 stopped the app at startup with `Invalid path: 'wwwroot'`. The names of the embedded UI files depended on the operating system the package was built on; they are now the same everywhere
